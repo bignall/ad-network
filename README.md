@@ -3,7 +3,7 @@
 A WordPress plugin for running your own ad network: image and HTML ads in fixed-size slots,
 served in weighted random rotation, with served / viewed / clicked tracking. Built on
 [WP Foundation](https://github.com/bignall/wp-foundation) and designed to work with
-[Affiliate Link Cloaker](https://github.com/bignall/aff-link-cloaker).
+[Offer Link Cloaker](https://github.com/bignall/offer-link-cloaker).
 
 ## Roadmap
 
