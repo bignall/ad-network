@@ -2,8 +2,8 @@
 /**
  * REST API for the front-end loader.
  *
- *   POST /wp-json/adn/v1/serve   {"page":12,"slots":[{"id":"s1","placement":"header","size":"leaderboard"}]}
- *   POST /wp-json/adn/v1/event   t={token}&e=view|click
+ *   POST /wp-json/adn/v1/serve   {"page":12,"slots":[{"id":"s1","placement":"header","category":"hero","size":"leaderboard"}]}
+ *   POST /wp-json/adn/v1/event   t={token}&e=view|click   (only with the tracking feature)
  *
  * Both are public: pages are cached for logged-out visitors, so there's no nonce to check. Event
  * reports are protected by the signed token handed out with each served ad instead.
@@ -35,6 +35,11 @@ final class Rest {
 		add_action( 'rest_api_init', array( self::class, 'routes' ) );
 	}
 
+	/** Whether serves, views and clicks are recorded (the tracking feature and the setting). */
+	public static function tracking(): bool {
+		return Features::on( Features::TRACKING ) && Visitor::shouldTrack();
+	}
+
 	public static function routes(): void {
 		register_rest_route(
 			self::NAMESPACE,
@@ -59,6 +64,7 @@ final class Rest {
 							'properties' => array(
 								'id'        => array( 'type' => 'string', 'required' => true, 'maxLength' => 40 ),
 								'placement' => array( 'type' => 'string', 'maxLength' => 40 ),
+								'category'  => array( 'type' => 'string', 'maxLength' => 200 ),
 								'size'      => array( 'type' => 'string', 'required' => true, 'maxLength' => 40 ),
 							),
 						),
@@ -66,6 +72,10 @@ final class Rest {
 				),
 			)
 		);
+
+		if ( ! Features::on( Features::TRACKING ) ) {
+			return;
+		}
 
 		register_rest_route(
 			self::NAMESPACE,
@@ -92,7 +102,7 @@ final class Rest {
 
 	public static function serve( WP_REST_Request $request ): WP_REST_Response {
 		$page     = (int) $request['page'];
-		$track    = Visitor::shouldTrack();
+		$track    = self::tracking();
 		$selector = new Selector( Ads::servable() );
 		$used     = array();
 		$out      = array();
@@ -100,13 +110,18 @@ final class Rest {
 		foreach ( (array) $request['slots'] as $slot ) {
 			$slot_id   = substr( preg_replace( '/[^A-Za-z0-9_-]/', '', (string) ( $slot['id'] ?? '' ) ), 0, 40 );
 			$size      = sanitize_key( (string) ( $slot['size'] ?? '' ) );
+			$category  = sanitize_title( (string) ( $slot['category'] ?? '' ) );
 			$placement = sanitize_key( (string) ( $slot['placement'] ?? '' ) );
-			if ( '' === $slot_id || ! Sizes::isEnabled( $size ) ) {
+			if ( '' === $slot_id || ! ( Sizes::isEnabled( $size ) || ( Selector::ANY_SIZE === $size && '' !== $category ) ) ) {
 				continue;
 			}
+			$want = array(
+				'size'     => $size,
+				'category' => $category,
+			);
 
 			for ( $i = 0; $i < self::ATTEMPTS; $i++ ) {
-				$ad_id = $selector->fill( array( $slot_id => $size ), array_keys( $used ) )[ $slot_id ];
+				$ad_id = $selector->fill( array( $slot_id => $want ), array_keys( $used ) )[ $slot_id ];
 				if ( null === $ad_id ) {
 					break;
 				}

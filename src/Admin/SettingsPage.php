@@ -11,8 +11,10 @@ namespace AdNetwork\Admin;
 
 use AdNetwork\Ads;
 use AdNetwork\App;
+use AdNetwork\Features;
 use AdNetwork\Placements;
 use AdNetwork\Settings;
+use AdNetwork\Serving\Selector;
 use AdNetwork\Sizes;
 use AdNetwork\Vendor\Bignall\WPFoundation\Plugin;
 
@@ -62,7 +64,8 @@ final class SettingsPage {
 				esc_html( $label )
 			);
 		};
-		$enabled = array_flip( (array) $s['sizes'] );
+		$enabled    = array_flip( (array) $s['sizes'] );
+		$categories = Ads::categoryChoices();
 		?>
 		<div class="wrap adn-settings">
 			<h1><?php esc_html_e( 'Ad Network Settings', 'ad-network' ); ?></h1>
@@ -94,12 +97,14 @@ final class SettingsPage {
 				</table>
 
 				<h2><?php esc_html_e( 'Placements', 'ad-network' ); ?></h2>
-				<p><?php esc_html_e( 'Where ads appear. Phones (narrower than 768px) can use a different size or none. If you just turned a size on, save once before choosing it here.', 'ad-network' ); ?></p>
+				<p><?php esc_html_e( 'Ads added to the page automatically. Each can show ads from one category, or from all ads of its size. Phones (narrower than 768px) can use a different size or none. If you just turned a size on, save once before choosing it here.', 'ad-network' ); ?></p>
+				<p class="description"><?php esc_html_e( '"Any size" shows any ad in the category without reserving space, so the page shifts a little when the ad loads.', 'ad-network' ); ?></p>
 				<table class="widefat striped adn-placements">
 					<thead>
 						<tr>
 							<th><?php esc_html_e( 'On', 'ad-network' ); ?></th>
 							<th><?php esc_html_e( 'Placement', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Category', 'ad-network' ); ?></th>
 							<th><?php esc_html_e( 'Desktop size', 'ad-network' ); ?></th>
 							<th><?php esc_html_e( 'Phone size', 'ad-network' ); ?></th>
 							<th><?php esc_html_e( 'Options', 'ad-network' ); ?></th>
@@ -116,7 +121,16 @@ final class SettingsPage {
 								<td><input type="checkbox" name="<?php echo esc_attr( $field ); ?>[enabled]" value="1" <?php checked( ! empty( $config['enabled'] ) ); ?> aria-label="<?php echo esc_attr( $placement['label'] ); ?>"></td>
 								<td><strong><?php echo esc_html( $placement['label'] ); ?></strong><br><span class="description"><?php echo esc_html( $placement['description'] ); ?></span></td>
 								<td>
+									<select name="<?php echo esc_attr( $field ); ?>[category]">
+										<option value=""><?php esc_html_e( 'All ads', 'ad-network' ); ?></option>
+										<?php foreach ( $categories as $slug => $cat_name ) : ?>
+											<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( (string) ( $config['category'] ?? '' ), $slug ); ?>><?php echo esc_html( $cat_name ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</td>
+								<td>
 									<select name="<?php echo esc_attr( $field ); ?>[desktop]">
+										<option value="<?php echo esc_attr( Selector::ANY_SIZE ); ?>" <?php selected( $config['desktop'], Selector::ANY_SIZE ); ?>><?php esc_html_e( 'Any size (needs a category)', 'ad-network' ); ?></option>
 										<?php foreach ( $choices as $size_key => $size ) : ?>
 											<option value="<?php echo esc_attr( $size_key ); ?>" <?php selected( $config['desktop'], $size_key ); ?>><?php echo esc_html( Sizes::label( $size_key ) ); ?></option>
 										<?php endforeach; ?>
@@ -125,6 +139,7 @@ final class SettingsPage {
 								<td>
 									<select name="<?php echo esc_attr( $field ); ?>[mobile]">
 										<option value=""><?php esc_html_e( 'Hide on phones', 'ad-network' ); ?></option>
+										<option value="<?php echo esc_attr( Selector::ANY_SIZE ); ?>" <?php selected( $config['mobile'], Selector::ANY_SIZE ); ?>><?php esc_html_e( 'Any size (needs a category)', 'ad-network' ); ?></option>
 										<?php foreach ( $choices as $size_key => $size ) : ?>
 											<option value="<?php echo esc_attr( $size_key ); ?>" <?php selected( $config['mobile'], $size_key ); ?>><?php echo esc_html( Sizes::label( $size_key ) ); ?></option>
 										<?php endforeach; ?>
@@ -171,9 +186,10 @@ final class SettingsPage {
 						<th scope="row"><?php esc_html_e( 'Third-party ad code', 'ad-network' ); ?></th>
 						<td>
 							<?php $flag( 'allow_scripts', __( 'Allow HTML ads to contain scripts and iframes (e.g. AdSense)', 'ad-network' ), ! current_user_can( 'unfiltered_html' ) ); ?>
-							<p class="description"><?php esc_html_e( 'Only users who may post unfiltered HTML can save such code. Ads containing it never earn viewers credits: networks like AdSense ban rewarded views and clicks.', 'ad-network' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Only users who may post unfiltered HTML can save such code.', 'ad-network' ); ?></p>
 						</td>
 					</tr>
+					<?php if ( Features::on( Features::TRACKING ) ) : ?>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Tracking', 'ad-network' ); ?></th>
 						<td>
@@ -189,7 +205,8 @@ final class SettingsPage {
 							<p class="description"><?php esc_html_e( 'Daily totals are kept forever. Detailed events (which page, which visitor) are deleted after this, which keeps the database small. Top pages in Stats only cover this period.', 'ad-network' ); ?></p>
 						</td>
 					</tr>
-					<?php if ( function_exists( 'todo_hub_add' ) ) : ?>
+					<?php endif; ?>
+					<?php if ( Features::on( Features::TODO ) && function_exists( 'todo_hub_add' ) ) : ?>
 						<tr>
 							<th scope="row"><?php esc_html_e( 'To-do list', 'ad-network' ); ?></th>
 							<td>
@@ -200,7 +217,7 @@ final class SettingsPage {
 					<?php endif; ?>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Uninstall', 'ad-network' ); ?></th>
-						<td><?php $flag( 'remove_data', __( 'Delete all ads, stats and settings when the plugin is deleted', 'ad-network' ) ); ?></td>
+						<td><?php $flag( 'remove_data', __( 'Delete all ads, ad categories and settings when the plugin is deleted', 'ad-network' ) ); ?></td>
 					</tr>
 				</table>
 

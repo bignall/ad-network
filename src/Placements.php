@@ -25,25 +25,25 @@ final class Placements {
 				'label'       => __( 'Header banner', 'ad-network' ),
 				'description' => __( 'At the top of every page, right after the opening <body> tag.', 'ad-network' ),
 				'formats'     => array( Sizes::FORMAT_BANNER ),
-				'defaults'    => array( 'enabled' => 0, 'desktop' => 'leaderboard', 'mobile' => 'mobile_banner' ),
+				'defaults'    => array( 'enabled' => 0, 'category' => '', 'desktop' => 'leaderboard', 'mobile' => 'mobile_banner' ),
 			),
 			'footer'     => array(
 				'label'       => __( 'Footer banner', 'ad-network' ),
 				'description' => __( 'At the bottom of every page.', 'ad-network' ),
 				'formats'     => array( Sizes::FORMAT_BANNER ),
-				'defaults'    => array( 'enabled' => 0, 'desktop' => 'leaderboard', 'mobile' => 'mobile_banner' ),
+				'defaults'    => array( 'enabled' => 0, 'category' => '', 'desktop' => 'leaderboard', 'mobile' => 'mobile_banner' ),
 			),
 			'in_content' => array(
 				'label'       => __( 'In content', 'ad-network' ),
 				'description' => __( 'Inside posts, after the chosen paragraph.', 'ad-network' ),
 				'formats'     => array( Sizes::FORMAT_RECTANGLE, Sizes::FORMAT_BANNER ),
-				'defaults'    => array( 'enabled' => 0, 'desktop' => 'medium_rectangle', 'mobile' => 'medium_rectangle', 'paragraph' => 3 ),
+				'defaults'    => array( 'enabled' => 0, 'category' => '', 'desktop' => 'medium_rectangle', 'mobile' => 'medium_rectangle', 'paragraph' => 3 ),
 			),
 			'sidebar'    => array(
 				'label'       => __( 'Sidebar', 'ad-network' ),
 				'description' => __( 'Wherever you put the Ad Slot widget, [adn_slot placement="sidebar"] or adn_slot( \'sidebar\' ).', 'ad-network' ),
 				'formats'     => array( Sizes::FORMAT_RECTANGLE, Sizes::FORMAT_VERTICAL ),
-				'defaults'    => array( 'enabled' => 0, 'desktop' => 'medium_rectangle', 'mobile' => 'medium_rectangle' ),
+				'defaults'    => array( 'enabled' => 0, 'category' => '', 'desktop' => 'medium_rectangle', 'mobile' => 'medium_rectangle' ),
 			),
 		);
 

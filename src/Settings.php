@@ -87,11 +87,16 @@ final class Settings {
 
 		$enabled = array_flip( $out['sizes'] );
 		foreach ( Placements::all() as $key => $placement ) {
-			$in     = is_array( $input['placements'][ $key ] ?? null ) ? $input['placements'][ $key ] : array();
-			$config = array( 'enabled' => empty( $in['enabled'] ) ? 0 : 1 );
+			$in       = is_array( $input['placements'][ $key ] ?? null ) ? $input['placements'][ $key ] : array();
+			$category = sanitize_title( (string) ( $in['category'] ?? '' ) );
+			$config   = array(
+				'enabled'  => empty( $in['enabled'] ) ? 0 : 1,
+				'category' => Ads::categoryExists( $category ) ? $category : '',
+			);
 			foreach ( array( 'desktop', 'mobile' ) as $device ) {
 				$size              = sanitize_key( (string) ( $in[ $device ] ?? '' ) );
-				$config[ $device ] = isset( $enabled[ $size ] ) ? $size : ( 'mobile' === $device ? '' : (string) $placement['defaults']['desktop'] );
+				$any               = Serving\Selector::ANY_SIZE === $size && '' !== $config['category'];
+				$config[ $device ] = isset( $enabled[ $size ] ) || $any ? $size : ( 'mobile' === $device ? '' : (string) $placement['defaults']['desktop'] );
 			}
 			if ( array_key_exists( 'paragraph', $placement['defaults'] ) ) {
 				$config['paragraph'] = max( 1, min( 50, (int) ( $in['paragraph'] ?? $placement['defaults']['paragraph'] ) ) );
@@ -104,8 +109,22 @@ final class Settings {
 
 		$out['retention_days'] = max( self::MIN_RETENTION_DAYS, min( 3650, (int) ( $input['retention_days'] ?? self::defaults()['retention_days'] ) ) );
 
-		foreach ( array( 'new_tab', 'track', 'ignore_bots', 'track_admins', 'todo_tasks', 'remove_data' ) as $flag ) {
+		foreach ( array( 'new_tab', 'remove_data' ) as $flag ) {
 			$out[ $flag ] = empty( $input[ $flag ] ) ? 0 : 1;
+		}
+		// Settings for optional features keep their saved values while the feature is off, since
+		// its fields aren't on the form.
+		$optional = array(
+			'track'        => Features::TRACKING,
+			'ignore_bots'  => Features::TRACKING,
+			'track_admins' => Features::TRACKING,
+			'todo_tasks'   => Features::TODO,
+		);
+		foreach ( $optional as $flag => $feature ) {
+			$out[ $flag ] = Features::on( $feature ) ? ( empty( $input[ $flag ] ) ? 0 : 1 ) : (int) $current->get( $flag );
+		}
+		if ( ! Features::on( Features::TRACKING ) ) {
+			$out['retention_days'] = (int) $current->get( 'retention_days' );
 		}
 
 		// Only someone who could paste scripts themselves may let ads carry them.

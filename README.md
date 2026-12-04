@@ -1,93 +1,117 @@
 # Ad Network
 
-A WordPress plugin for running your own ad network: image and HTML ads in fixed-size slots,
-served in weighted random rotation, with served / viewed / clicked tracking. Built on
-[WP Foundation](https://github.com/bignall/wp-foundation) and designed to work with
-[Offer Link Cloaker](https://github.com/bignall/offer-link-cloaker).
+A WordPress plugin for running your own ads: image and HTML ads grouped into categories, rated
+1–5 stars, and shown at random in ad spots you place with a shortcode, a block or a widget.
+Higher-rated ads come up more often. Built on [WP Foundation](https://github.com/bignall/wp-foundation).
 
 ## Roadmap
 
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 1 | Sizes, placements, ads (image/HTML), cache-safe JS rotation, event logging | Done (0.1.0) |
-| 2 | Daily rollups, pruning, stats pages, CSV export | **Done (0.2.0)** |
+| 2 | Daily rollups, pruning, stats pages, CSV export | Done (0.2.0), off by default since 0.4.0 |
+| — | To-do Hub integration | Done (0.3.0), off by default since 0.4.0 |
+| 2.5 | Ad categories, 1–5 star ratings, Ad Spot block, simplified first release | **Done (0.4.0)** |
 | 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
-| 6 | Etch integration, A/B comparison | Planned |
+| 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
 
 ## How it works
 
+- **Ads.** A post type (**Ads**). Each ad is an image (with a link) or HTML, in one size.
+  Publish to run it; switch to Draft to pause it.
+- **Categories.** **Ads → Categories** groups ads, e.g. "Hero", "Header", "Sidebar". An ad can be
+  in several categories. An ad spot shows only the ads in its category.
+- **Rating.** Each ad has 1–5 stars. Ads are picked at random, weighted by stars: a 5-star ad comes
+  up five times as often as a 1-star ad in the same spot. New ads start at 3 stars.
 - **Sizes.** Standard IAB units (leaderboard 728×90, medium rectangle 300×250, half page 300×600,
   ...). The admin chooses which sizes the site uses in **Ads → Settings**. Add more with the
   `adn_sizes` filter.
-- **Placements.** Header (after `<body>`), footer, in-content (after paragraph *N*) and sidebar.
-  Each has a desktop size and a phone size (or none). Add more with `adn_placements`.
-- **Ads.** A post type. Each ad has one size and is either an image (with a link) or HTML.
-  Publish to run it; switch to Draft to pause it. *Weight* sets how often it's picked compared
-  with other ads of the same size.
-- **Links.** If Affiliate Link Cloaker is active, ads pick one of its links. Clicks go through
-  the cloaked URL with the sub-ID `adn-{ad ID}`, so the cloaker's click log shows which ad sent
-  each click. HTML ads can use `{{url}}` for that link, or `[alc_link]` shortcodes.
-- **Page caches.** Slots are printed empty with their size reserved, so the cached HTML is the
-  same for everyone. `assets/frontend.js` asks `POST /wp-json/adn/v1/serve` which ad goes in
-  each slot. There is one request per page and the same ad never appears twice on a page.
-- **Tracking.** The server logs a *serve* when it hands out an ad, together with a signed
-  token. The browser reports a *view* (half the ad on screen for one second) and a *click* with
-  that token. Each served ad counts at most one view and one click. Bots and editors are left
-  out by default, and IPs are never stored.
+- **Ad spots.** A spot asks for a category, a size, or both:
+  - **Category only:** any ad in the category, whatever its size. No space is reserved, so the
+    page shifts a little when the ad loads. That's the admin's choice.
+  - **Category and size:** only ads of that size in the category, with the space reserved.
+  - **Size only:** any ad of that size.
+  - Phones (below 768px) can use a different size, or hide the spot.
+- **Placements.** Header (after `<body>`), footer, in-content (after paragraph *N*) and sidebar
+  are added automatically when turned on in **Ads → Settings**. Each has a category (or all ads),
+  a desktop size and a phone size ("Any size" needs a category). Add more with `adn_placements`.
+- **Page caches.** Spots are printed empty, so the cached HTML is the same for everyone.
+  `assets/frontend.js` asks `POST /wp-json/adn/v1/serve` which ad goes in each spot. There is one
+  request per page and the same ad never appears twice on a page.
 - **Third-party code.** Scripts and iframes (e.g. AdSense) are stripped unless the admin allows
-  them *and* the person saving the ad has `unfiltered_html`. Such ads are flagged as third-party
-  and will never earn credits, because networks like AdSense ban rewarded views and clicks.
+  them *and* the person saving the ad has `unfiltered_html`.
 
-## Stats
+## Placing ads
 
-**Ads → Stats** shows served, viewed, clicks and CTR for a date range (last 7/30/90 days,
-this month or custom), optionally for one ad or one placement. It has a daily chart, tables by
-ad, by placement and by page, and a CSV export of the daily rows. Each ad in the list has a
-**Stats** link, and the ad edit screen shows its last 7 and 30 days.
+**Block editor:** add the **Ad Spot** block (Widgets) and choose a category, a size and the
+phone size in the block settings. The editor shows a labelled placeholder; the ad appears on the
+site.
 
-- An hourly cron job rolls raw events up into the `adn_daily` table, with days in the site's
-  timezone. Re-running it never double-counts. Stats screens also bring today up to date when
-  opened, at most every 5 minutes.
-- Raw events are deleted after **Keep detailed events for** (90 days by default, minimum 7).
-  Daily totals are kept forever. Top pages come from raw events, so they only cover that period.
-- A click also counts as a view, so clicks can never outnumber views.
-- With Affiliate Link Cloaker 0.4.0+, **Link clicks** shows the redirects the cloaker logged
-  for each ad's link (sub-ID `adn-{ID}`). That includes clicks the page itself can't see.
-
-## To-do Hub
-
-With [To-do Hub](https://github.com/bignall/todo-hub) active, Ad Network adds tasks to your
-to-do list and marks them done when they're fixed:
-
-- **Fix ad "title"** for each published ad that won't show (no image, no link, its size turned
-  off, third-party code not allowed) or whose cloaked link was deleted or no longer pays. The
-  reasons are in the task's notes. It's high priority when the offer no longer pays, because the
-  ad keeps using up the slot.
-- **Add ads for N empty ad slots** when a placement that's on has no ad of the size it uses
-  (on computers or phones), so visitors see a blank space.
-
-Ads are checked when saved, when settings change, and once a day, so an offer the affiliate
-network ends is caught too. A task ticked off without fixing the problem comes back at the
-next daily check. It works with To-do Hub on this site or connected to a hub elsewhere. Turn it
-off under **Ads → Settings → To-do list**.
-
-## Placing ads by hand
+**Shortcode** (posts, Etch, widgets, any builder that renders shortcodes):
 
 ```
-[adn_slot placement="sidebar"]
-[adn_slot size="medium_rectangle"]
-[adn_slot size="leaderboard" mobile="mobile_banner"]
-[adn_slot size="half_page" mobile="none"]
+[adn_slot category="hero"]                          any ad in "hero", any size
+[adn_slot category="hero" size="leaderboard"]       "hero" ads that are 728×90
+[adn_slot category="hero" size="leaderboard" mobile="mobile_banner"]
+[adn_slot size="medium_rectangle"]                  any 300×250 ad
+[adn_slot size="half_page" mobile="none"]           hidden on phones
+[adn_slot placement="sidebar"]                      use a placement's settings
 ```
+
+**Theme templates:**
 
 ```php
+<?php adn_slot( array( 'category' => 'hero' ) ); ?>
 <?php adn_slot( 'sidebar' ); ?>
 ```
 
-There's also an **Ad Slot** widget. Slots added to the page after load can be filled with
-`window.adnLoad()`.
+There's also an **Ad Slot** widget with the same choices. Spots added to the page after load can
+be filled with `window.adnLoad()`.
+
+**Etch:** use the shortcode in a Shortcode/Code element. Etch also passes the Ad Spot block
+through to the front end when a page has one, but shows it only as a placeholder in its own
+editor. A native Etch element will follow once Etch offers plugins a way to add one.
+
+## Optional features (off in 0.4.0)
+
+The first release is deliberately simple. Tracking and stats, the To-do Hub integration and
+Affiliate Link Cloaker links are built, but switched off. A developer can turn them on in
+`wp-config.php`:
+
+```php
+define( 'ADN_FEATURES', 'tracking,stats,todo,link_cloaker' );
+```
+
+or with the `adn_features` filter in a must-use plugin. `stats` needs `tracking`. Turning
+`tracking` on later needs the plugin to be deactivated and activated again, so its tables are
+created.
+
+### Tracking and stats (`tracking`, `stats`)
+
+- The server logs a *serve* when it hands out an ad, together with a signed token. The browser
+  reports a *view* (half the ad on screen for one second) and a *click* with that token. Each
+  served ad counts at most one view and one click. Bots and editors are left out by default, and
+  IPs are never stored.
+- **Ads → Stats** shows served, viewed, clicks and CTR for a date range, per ad, per placement and
+  per page, with a daily chart and CSV export. Each ad has a **Stats** link and a Performance box.
+- An hourly cron job rolls raw events up into the `adn_daily` table. Raw events are deleted after
+  **Keep detailed events for** (90 days by default, minimum 7). Daily totals are kept forever.
+
+### To-do Hub (`todo`)
+
+With [To-do Hub](https://github.com/bignall/todo-hub) active, Ad Network adds **Fix ad "title"**
+tasks for published ads that won't show, and **Add ads for N empty ad slots** when a placement
+has no ad of its size. They're marked done when fixed. Checked on save, when settings change, and
+daily.
+
+### Affiliate Link Cloaker (`link_cloaker`)
+
+With [Offer Link Cloaker](https://github.com/bignall/offer-link-cloaker) active, ads can pick one
+of its links. Clicks go through the cloaked URL with the sub-ID `adn-{ad ID}`, so the cloaker's
+click log shows which ad sent each click. HTML ads can use `{{url}}` for that link, or
+`[alc_link]` shortcodes.
 
 ## Development
 
@@ -97,16 +121,17 @@ composer test
 bin/build-zip.sh     # installable zip in dist/
 ```
 
-Pushing a tag such as `v0.3.0` that matches the `Version:` header builds the zip and publishes a
+Pushing a tag such as `v0.4.0` that matches the `Version:` header builds the zip and publishes a
 GitHub release with it attached. Notes come from `release-notes/<tag>.md`.
 
 ## Hooks
 
 | Hook | Type | Purpose |
 | --- | --- | --- |
+| `adn_features` | filter | Turn on optional features (must-use plugin) |
 | `adn_sizes` | filter | Add or change sizes |
 | `adn_placements` | filter | Add placements |
 | `adn_show_ads` | filter | Turn ads off for a request |
-| `adn_should_track` | filter | Skip tracking for a request |
+| `adn_should_track` | filter | Skip tracking for a request (tracking feature) |
 | `adn_ad_html` | filter | Change an ad's markup before it is served |
 | `adn_event_recorded` | action | A new view or click was recorded (`$ad_id, $event, $serve_id`) |

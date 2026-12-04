@@ -25,7 +25,7 @@ final class Renderer {
 
 		// Don't spend a slot on a link the affiliate network has switched off.
 		$link_id = (int) Ads::meta( $ad_id, 'link_id' );
-		if ( $link_id && LinkCloaker::isDead( $link_id ) ) {
+		if ( $link_id && LinkCloaker::enabled() && LinkCloaker::isDead( $link_id ) ) {
 			return '';
 		}
 

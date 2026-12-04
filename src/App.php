@@ -25,17 +25,26 @@ final class App {
 		Ads::init();
 		Settings::init();
 		Rest::init();
-		Tracking\Rollup::init();
 		Serving\Frontend::init();
 		Serving\Shortcode::init();
+		Serving\Block::init();
 		Serving\Widget::init();
-		Integrations\TodoHub::init();
+
+		// Optional features: built, but off unless turned on (see Features).
+		if ( Features::on( Features::TRACKING ) ) {
+			Tracking\Rollup::init();
+		}
+		if ( Features::on( Features::TODO ) ) {
+			Integrations\TodoHub::init();
+		}
 
 		if ( is_admin() ) {
 			Admin\AdEditor::init();
 			Admin\AdList::init();
 			Admin\SettingsPage::init( $plugin );
-			Admin\StatsPage::init();
+			if ( Features::on( Features::STATS ) ) {
+				Admin\StatsPage::init();
+			}
 		}
 	}
 

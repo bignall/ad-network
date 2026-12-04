@@ -1,6 +1,6 @@
 <?php
 /**
- * The ad edit screen: size, image or HTML creative, link and weight.
+ * The ad edit screen: size, image or HTML creative, link and star rating.
  *
  * @package AdNetwork
  */
@@ -11,6 +11,7 @@ namespace AdNetwork\Admin;
 
 use AdNetwork\Ads;
 use AdNetwork\App;
+use AdNetwork\Features;
 use AdNetwork\Integrations\LinkCloaker;
 use AdNetwork\Settings;
 use AdNetwork\Sizes;
@@ -59,7 +60,9 @@ final class AdEditor {
 
 	public static function metaBoxes(): void {
 		add_meta_box( 'adn-ad', __( 'Ad', 'ad-network' ), array( self::class, 'render' ), Ads::POST_TYPE, 'normal', 'high' );
-		add_meta_box( 'adn-ad-stats', __( 'Performance', 'ad-network' ), array( self::class, 'renderStats' ), Ads::POST_TYPE, 'side' );
+		if ( Features::on( Features::STATS ) ) {
+			add_meta_box( 'adn-ad-stats', __( 'Performance', 'ad-network' ), array( self::class, 'renderStats' ), Ads::POST_TYPE, 'side' );
+		}
 	}
 
 	public static function render( \WP_Post $post ): void {
@@ -70,7 +73,9 @@ final class AdEditor {
 		$link_id   = (int) Ads::meta( $id, 'link_id' );
 		$enabled   = Sizes::enabled();
 		$can_code  = Settings::scriptsAllowed() && current_user_can( 'unfiltered_html' );
-		$links     = LinkCloaker::choices();
+		$cloaker   = LinkCloaker::enabled();
+		$links     = $cloaker ? LinkCloaker::choices() : array();
+		$rating    = Ads::rating( $id );
 		$image_src = $image_id ? wp_get_attachment_image_url( $image_id, 'full' ) : '';
 		$image     = $image_id ? wp_get_attachment_metadata( $image_id ) : array();
 
@@ -98,7 +103,7 @@ final class AdEditor {
 							</optgroup>
 						<?php endforeach; ?>
 					</select>
-					<p class="description"><?php esc_html_e( 'The ad is shown in slots of exactly this size. Turn sizes on or off in Ads → Settings.', 'ad-network' ); ?></p>
+					<p class="description"><?php esc_html_e( 'The ad is shown in spots of exactly this size, and in "any size" spots for its categories. Turn sizes on or off in Ads → Settings.', 'ad-network' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -142,7 +147,7 @@ final class AdEditor {
 						?>
 					</p>
 					<?php if ( $can_code ) : ?>
-						<p class="description"><?php esc_html_e( 'Third-party ad code (scripts, iframes) is allowed. Ads containing it are served exactly as pasted and never earn credits.', 'ad-network' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Third-party ad code (scripts, iframes) is allowed. Ads containing it are served exactly as pasted.', 'ad-network' ); ?></p>
 					<?php elseif ( Settings::scriptsAllowed() ) : ?>
 						<p class="adn-warning"><?php esc_html_e( 'Your account can\'t save scripts or iframes; they will be removed when you save.', 'ad-network' ); ?></p>
 					<?php else : ?>
@@ -151,9 +156,9 @@ final class AdEditor {
 				</td>
 			</tr>
 			<tr>
-				<th scope="row"><label for="adn-link"><?php esc_html_e( 'Link', 'ad-network' ); ?></label></th>
+				<th scope="row"><label for="<?php echo esc_attr( $cloaker ? 'adn-link' : 'adn-url' ); ?>"><?php esc_html_e( 'Link', 'ad-network' ); ?></label></th>
 				<td>
-					<?php if ( LinkCloaker::available() ) : ?>
+					<?php if ( $cloaker ) : ?>
 						<select id="adn-link" name="adn[link_id]">
 							<option value="0"><?php esc_html_e( '— Use the URL below —', 'ad-network' ); ?></option>
 							<?php foreach ( $links as $lid => $title ) : ?>
@@ -166,7 +171,7 @@ final class AdEditor {
 							<p class="adn-warning"><?php esc_html_e( 'The affiliate network says this link no longer pays, so the ad is not being shown.', 'ad-network' ); ?></p>
 						<?php endif; ?>
 						<p><label for="adn-url"><?php esc_html_e( 'Or a direct URL', 'ad-network' ); ?></label></p>
-					<?php else : ?>
+					<?php elseif ( Features::on( Features::LINK_CLOAKER ) ) : ?>
 						<p class="description"><?php esc_html_e( 'Install Affiliate Link Cloaker to pick from your cloaked, tracked links.', 'ad-network' ); ?></p>
 					<?php endif; ?>
 					<input type="url" class="regular-text" id="adn-url" name="adn[url]" value="<?php echo esc_attr( Ads::meta( $id, 'url' ) ); ?>" placeholder="https://">
@@ -174,10 +179,18 @@ final class AdEditor {
 				</td>
 			</tr>
 			<tr>
-				<th scope="row"><label for="adn-weight"><?php esc_html_e( 'Weight', 'ad-network' ); ?></label></th>
+				<th scope="row"><?php esc_html_e( 'Rating', 'ad-network' ); ?></th>
 				<td>
-					<input type="number" id="adn-weight" name="adn[weight]" min="1" max="<?php echo esc_attr( (string) Ads::MAX_WEIGHT ); ?>" value="<?php echo esc_attr( (string) Ads::weight( $id ) ); ?>" class="small-text">
-					<p class="description"><?php esc_html_e( 'How often this ad is picked compared with other ads of the same size. An ad with weight 20 shows twice as often as one with 10.', 'ad-network' ); ?></p>
+					<fieldset class="adn-stars">
+						<legend class="screen-reader-text"><?php esc_html_e( 'Rating', 'ad-network' ); ?></legend>
+						<?php for ( $star = Ads::MAX_RATING; $star >= Ads::MIN_RATING; $star-- ) : ?>
+							<input type="radio" id="adn-rating-<?php echo esc_attr( (string) $star ); ?>" name="adn[rating]" value="<?php echo esc_attr( (string) $star ); ?>" <?php checked( $rating, $star ); ?>>
+							<label for="adn-rating-<?php echo esc_attr( (string) $star ); ?>" title="<?php echo esc_attr( sprintf( /* translators: %d: number of stars */ _n( '%d star', '%d stars', $star, 'ad-network' ), $star ) ); ?>">
+								<span class="screen-reader-text"><?php echo esc_html( sprintf( /* translators: %d: number of stars */ _n( '%d star', '%d stars', $star, 'ad-network' ), $star ) ); ?></span>
+							</label>
+						<?php endfor; ?>
+					</fieldset>
+					<p class="description"><?php esc_html_e( 'Higher-rated ads are shown more often. Ads are picked at random, and a 5-star ad comes up five times as often as a 1-star ad in the same spot.', 'ad-network' ); ?></p>
 				</td>
 			</tr>
 		</table>
@@ -246,14 +259,16 @@ final class AdEditor {
 			set_transient( 'adn_stripped_' . get_current_user_id(), 1, MINUTE_IN_SECONDS );
 		}
 
-		$link_id = absint( $in['link_id'] ?? 0 );
-		Ads::setMeta( $post_id, 'link_id', $link_id && get_post_type( $link_id ) === LinkCloaker::postType() ? $link_id : 0 );
+		// Keep a saved cloaked link while the feature is off; its field isn't on the form.
+		if ( LinkCloaker::enabled() ) {
+			$link_id = absint( $in['link_id'] ?? 0 );
+			Ads::setMeta( $post_id, 'link_id', $link_id && get_post_type( $link_id ) === LinkCloaker::postType() ? $link_id : 0 );
+		}
 
 		$url = esc_url_raw( trim( (string) ( $in['url'] ?? '' ) ), array( 'http', 'https' ) );
 		Ads::setMeta( $post_id, 'url', $url );
 
-		$weight = (int) ( $in['weight'] ?? Ads::DEFAULT_WEIGHT );
-		Ads::setMeta( $post_id, 'weight', max( 1, min( Ads::MAX_WEIGHT, $weight ) ) );
+		Ads::setMeta( $post_id, 'rating', Ads::clampRating( (int) ( $in['rating'] ?? Ads::DEFAULT_RATING ) ) );
 
 		if ( 'publish' === $post->post_status && ! Ads::isComplete( $post_id ) ) {
 			set_transient( 'adn_incomplete_' . get_current_user_id(), 1, MINUTE_IN_SECONDS );

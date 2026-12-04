@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AdNetwork\Serving;
 
+use AdNetwork\Ads;
 use AdNetwork\Placements;
 use AdNetwork\Sizes;
 
@@ -34,11 +35,19 @@ final class Widget extends \WP_Widget {
 		if ( ! Frontend::active() ) {
 			return;
 		}
-		$size   = (string) ( $instance['size'] ?? '' );
-		$mobile = (string) ( $instance['mobile'] ?? '' );
-		$markup = '' === $size
+		$category = (string) ( $instance['category'] ?? '' );
+		$size     = (string) ( $instance['size'] ?? '' );
+		$mobile   = (string) ( $instance['mobile'] ?? '' );
+		$markup   = '' === $size && '' === $category
 			? Slot::forPlacement( 'sidebar' )
-			: Slot::fromArgs( array( 'placement' => 'sidebar', 'size' => $size, 'mobile' => '' === $mobile ? $size : $mobile ) );
+			: Slot::fromArgs(
+				array(
+					'placement' => 'sidebar',
+					'category'  => $category,
+					'size'      => $size,
+					'mobile'    => $mobile,
+				)
+			);
 		if ( '' === $markup ) {
 			return;
 		}
@@ -49,14 +58,25 @@ final class Widget extends \WP_Widget {
 	 * @param array<string, mixed> $instance Settings.
 	 */
 	public function form( $instance ): string {
-		$size   = (string) ( $instance['size'] ?? '' );
-		$mobile = (string) ( $instance['mobile'] ?? '' );
-		$sizes  = Sizes::enabled();
+		$category   = (string) ( $instance['category'] ?? '' );
+		$size       = (string) ( $instance['size'] ?? '' );
+		$mobile     = (string) ( $instance['mobile'] ?? '' );
+		$sizes      = Sizes::enabled();
+		$categories = Ads::categoryChoices();
 		?>
+		<p>
+			<label for="<?php echo esc_attr( $this->get_field_id( 'category' ) ); ?>"><?php esc_html_e( 'Category', 'ad-network' ); ?></label>
+			<select class="widefat" id="<?php echo esc_attr( $this->get_field_id( 'category' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'category' ) ); ?>">
+				<option value=""><?php esc_html_e( 'All ads', 'ad-network' ); ?></option>
+				<?php foreach ( $categories as $slug => $name ) : ?>
+					<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $category, $slug ); ?>><?php echo esc_html( $name ); ?></option>
+				<?php endforeach; ?>
+			</select>
+		</p>
 		<p>
 			<label for="<?php echo esc_attr( $this->get_field_id( 'size' ) ); ?>"><?php esc_html_e( 'Size', 'ad-network' ); ?></label>
 			<select class="widefat" id="<?php echo esc_attr( $this->get_field_id( 'size' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'size' ) ); ?>">
-				<option value=""><?php esc_html_e( 'Use the Sidebar placement settings', 'ad-network' ); ?></option>
+				<option value=""><?php esc_html_e( 'Any size with a category, otherwise the Sidebar placement settings', 'ad-network' ); ?></option>
 				<?php foreach ( $sizes as $key => $s ) : ?>
 					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $size, $key ); ?>><?php echo esc_html( Sizes::label( $key ) ); ?></option>
 				<?php endforeach; ?>
@@ -73,7 +93,7 @@ final class Widget extends \WP_Widget {
 			</select>
 		</p>
 		<?php if ( ! Placements::isEnabled( 'sidebar' ) ) : ?>
-			<p class="description"><?php esc_html_e( 'The Sidebar placement is off in Ads → Settings, so "Use the Sidebar placement settings" shows nothing.', 'ad-network' ); ?></p>
+			<p class="description"><?php esc_html_e( 'The Sidebar placement is off in Ads → Settings, so without a category or a size this widget shows nothing.', 'ad-network' ); ?></p>
 		<?php endif; ?>
 		<?php
 		return '';
@@ -85,11 +105,13 @@ final class Widget extends \WP_Widget {
 	 * @return array<string, string>
 	 */
 	public function update( $new_instance, $old_instance ): array {
-		$size   = sanitize_key( (string) ( $new_instance['size'] ?? '' ) );
-		$mobile = sanitize_key( (string) ( $new_instance['mobile'] ?? '' ) );
+		$category = sanitize_title( (string) ( $new_instance['category'] ?? '' ) );
+		$size     = sanitize_key( (string) ( $new_instance['size'] ?? '' ) );
+		$mobile   = sanitize_key( (string) ( $new_instance['mobile'] ?? '' ) );
 		return array(
-			'size'   => Sizes::exists( $size ) ? $size : '',
-			'mobile' => 'none' === $mobile || Sizes::exists( $mobile ) ? $mobile : '',
+			'category' => Ads::categoryExists( $category ) ? $category : '',
+			'size'     => Sizes::exists( $size ) ? $size : '',
+			'mobile'   => 'none' === $mobile || Sizes::exists( $mobile ) ? $mobile : '',
 		);
 	}
 }
