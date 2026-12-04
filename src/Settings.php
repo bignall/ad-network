@@ -37,6 +37,7 @@ final class Settings {
 			'allow_scripts'  => 0,
 			'label'          => 'Advertisement',
 			'new_tab'        => 1,
+			'unknown_any'    => 1,
 			'content_types'  => array( 'post' ),
 			'track'          => 1,
 			'ignore_bots'    => 1,
@@ -66,6 +67,11 @@ final class Settings {
 	 */
 	public static function scriptsAllowed(): bool {
 		return (bool) self::get( 'allow_scripts' );
+	}
+
+	/** Whether a spot whose category doesn't exist shows any ad (of its size) instead of nothing. */
+	public static function unknownCategoryShowsAny(): bool {
+		return (bool) self::get( 'unknown_any' );
 	}
 
 	public static function init(): void {
@@ -109,7 +115,7 @@ final class Settings {
 
 		$out['retention_days'] = max( self::MIN_RETENTION_DAYS, min( 3650, (int) ( $input['retention_days'] ?? self::defaults()['retention_days'] ) ) );
 
-		foreach ( array( 'new_tab', 'remove_data' ) as $flag ) {
+		foreach ( array( 'new_tab', 'unknown_any', 'remove_data' ) as $flag ) {
 			$out[ $flag ] = empty( $input[ $flag ] ) ? 0 : 1;
 		}
 		// Settings for optional features keep their saved values while the feature is off, since

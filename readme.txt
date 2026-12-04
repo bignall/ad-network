@@ -26,6 +26,8 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Star ratings (1–5) replace weights: a 5-star ad comes up five times as often as a 1-star ad.
 * "Any size" spots show every ad in a category whatever its size (the page shifts when the ad loads).
 * New Ad Spot block for the block editor.
+* A spot whose category doesn't exist shows any ad (of its size) instead of nothing. Turn this off under Ads → Settings → General.
+* Ads → Settings is now a tabbed page: General, Placements, Sizes and Placing ads.
 * Simpler first release: tracking and stats, To-do Hub tasks and Affiliate Link Cloaker links are switched off. Developers can turn them on with the ADN_FEATURES constant.
 * Updated to WP Foundation 0.1.10.
 

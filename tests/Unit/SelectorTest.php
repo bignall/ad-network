@@ -130,4 +130,17 @@ final class SelectorTest extends TestCase {
 		$this->assertGreaterThan( 4.0, $counts[5] / $counts[1] );
 		$this->assertLessThan( 6.2, $counts[5] / $counts[1] );
 	}
+
+	public function test_all_ads_category_matches_everything_of_the_size(): void {
+		$selector = new Selector( $this->categorized() );
+		$seen     = array();
+		for ( $i = 0; $i < 300; $i++ ) {
+			$seen[ $selector->fill( array( 's' => array( 'size' => 'any', 'category' => Selector::ALL_ADS ) ) )['s'] ] = true;
+		}
+		ksort( $seen );
+		$this->assertSame( array( 1, 2, 3, 4 ), array_keys( $seen ) );
+		for ( $i = 0; $i < 50; $i++ ) {
+			$this->assertSame( 2, $selector->fill( array( 's' => array( 'size' => 'medium_rectangle', 'category' => Selector::ALL_ADS ) ) )['s'] );
+		}
+	}
 }

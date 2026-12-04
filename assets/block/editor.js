@@ -85,7 +85,9 @@
 						__next40pxDefaultSize: true,
 					} ),
 					missingCategory
-						? el( Notice, { status: 'warning', isDismissible: false }, __( 'This category no longer exists, so the spot shows nothing.', 'ad-network' ) )
+						? el( Notice, { status: 'warning', isDismissible: false }, cfg.unknownAny
+							? __( 'This category no longer exists, so the spot shows any ad (of its size, if it has one).', 'ad-network' )
+							: __( 'This category no longer exists, so the spot shows nothing.', 'ad-network' ) )
 						: null
 				)
 			),

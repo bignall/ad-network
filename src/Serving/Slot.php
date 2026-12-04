@@ -85,10 +85,12 @@ final class Slot {
 		if ( ! $d && ! $m ) {
 			return '';
 		}
-		// "Any size" needs a category to choose from; an unknown category would always be empty.
-		if ( '' !== $category && ! Ads::categoryExists( $category ) ) {
+		// A category that doesn't exist (a typo, or deleted since) shows any ad, or nothing, as the
+		// site admin chose. The server makes the same check when it fills the spot.
+		if ( '' !== $category && ! Settings::unknownCategoryShowsAny() && ! Ads::categoryExists( $category ) ) {
 			return '';
 		}
+		// "Any size" needs a category to choose from.
 		if ( '' === $category && ( ( $d && Selector::ANY_SIZE === $desktop ) || ( $m && Selector::ANY_SIZE === $mobile ) ) ) {
 			return '';
 		}

@@ -115,6 +115,12 @@ final class Rest {
 			if ( '' === $slot_id || ! ( Sizes::isEnabled( $size ) || ( Selector::ANY_SIZE === $size && '' !== $category ) ) ) {
 				continue;
 			}
+			if ( '' !== $category && ! Ads::categoryExists( $category ) ) {
+				if ( ! Settings::unknownCategoryShowsAny() ) {
+					continue;
+				}
+				$category = Selector::ALL_ADS;
+			}
 			$want = array(
 				'size'     => $size,
 				'category' => $category,

@@ -14,6 +14,7 @@ namespace AdNetwork\Serving;
 
 use AdNetwork\Ads;
 use AdNetwork\App;
+use AdNetwork\Settings;
 use AdNetwork\Sizes;
 
 final class Block {
@@ -67,6 +68,7 @@ final class Block {
 				array(
 					'categories' => $categories,
 					'sizes'      => $sizes,
+					'unknownAny' => Settings::unknownCategoryShowsAny(),
 				)
 			) . ';',
 			'before'

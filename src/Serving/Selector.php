@@ -19,6 +19,9 @@ final class Selector {
 	/** Slot size that accepts ads of every size. */
 	public const ANY_SIZE = 'any';
 
+	/** Slot category that accepts every ad (used when a spot's category doesn't exist). */
+	public const ALL_ADS = '*';
+
 	/** @var callable(int, int): int */
 	private $random;
 
@@ -67,7 +70,7 @@ final class Selector {
 		if ( '' !== $size && self::ANY_SIZE !== $size && $ad['size'] !== $size ) {
 			return false;
 		}
-		if ( '' !== $category && ! in_array( $category, $ad['categories'] ?? array(), true ) ) {
+		if ( '' !== $category && self::ALL_ADS !== $category && ! in_array( $category, $ad['categories'] ?? array(), true ) ) {
 			return false;
 		}
 		// A slot must ask for something: a size or a category.

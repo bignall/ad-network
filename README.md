@@ -34,8 +34,12 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
   - **Category and size:** only ads of that size in the category, with the space reserved.
   - **Size only:** any ad of that size.
   - Phones (below 768px) can use a different size, or hide the spot.
+  - **Unknown category** (misspelled, or deleted since): the spot shows any ad (of its size, if
+    it has one). Turn this off in **Ads → Settings → General** to leave such spots empty.
+- **Settings.** **Ads → Settings** is a tabbed page (WP Foundation's settings page): General,
+  Placements, Sizes and Placing ads, plus Tracking and To-do list when those features are on.
 - **Placements.** Header (after `<body>`), footer, in-content (after paragraph *N*) and sidebar
-  are added automatically when turned on in **Ads → Settings**. Each has a category (or all ads),
+  are added automatically when turned on in **Ads → Settings → Placements**. Each has a category (or all ads),
   a desktop size and a phone size ("Any size" needs a category). Add more with `adn_placements`.
 - **Page caches.** Spots are printed empty, so the cached HTML is the same for everyone.
   `assets/frontend.js` asks `POST /wp-json/adn/v1/serve` which ad goes in each spot. There is one
