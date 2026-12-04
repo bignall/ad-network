@@ -1,6 +1,7 @@
 <?php
 /**
- * The "Ad Spot" block: a slot with a category, a size, or both, rendered on the server.
+ * The "Ad Spot" block: a placement's slot, or a slot with a category, a size, or both,
+ * rendered on the server.
  *
  * Etch passes blocks from other plugins through to the front end, so the block works on Etch
  * pages too; in Etch's own editor the [adn_slot] shortcode is easier to set up.
@@ -14,6 +15,7 @@ namespace AdNetwork\Serving;
 
 use AdNetwork\Ads;
 use AdNetwork\App;
+use AdNetwork\Placements;
 use AdNetwork\Settings;
 use AdNetwork\Sizes;
 
@@ -62,10 +64,19 @@ final class Block {
 				'label' => Sizes::label( $key ),
 			);
 		}
+		$placements = array();
+		foreach ( Placements::choices() as $key => $label ) {
+			$placements[] = array(
+				'value'   => $key,
+				'label'   => $label,
+				'enabled' => Placements::isEnabled( $key ),
+			);
+		}
 		wp_add_inline_script(
 			self::EDITOR_HANDLE,
 			'window.adnBlock=' . wp_json_encode(
 				array(
+					'placements' => $placements,
 					'categories' => $categories,
 					'sizes'      => $sizes,
 					'unknownAny' => Settings::unknownCategoryShowsAny(),
@@ -82,7 +93,8 @@ final class Block {
 		if ( ! Frontend::active() ) {
 			return '';
 		}
-		$slot = Slot::fromArgs(
+		$placement = sanitize_key( (string) ( $attributes['placement'] ?? '' ) );
+		$slot      = '' !== $placement ? Slot::forPlacement( $placement ) : Slot::fromArgs(
 			array(
 				'placement' => 'block',
 				'category'  => (string) ( $attributes['category'] ?? '' ),

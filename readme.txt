@@ -27,6 +27,8 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * "Any size" spots show every ad in a category whatever its size (the page shifts when the ad loads).
 * New Ad Spot block for the block editor.
 * A spot whose category doesn't exist shows any ad (of its size) instead of nothing. Turn this off under Ads → Settings → General.
+* Custom sizes (name, width, height) under Ads → Settings → Sizes.
+* Custom placements: named spots set up once and placed by shortcode, block or widget, or added automatically before or after post content, after a paragraph, between posts on blog and archive pages, or on any theme hook.
 * Ads → Settings is now a tabbed page: General, Placements, Sizes and Placing ads.
 * Simpler first release: tracking and stats, To-do Hub tasks and Affiliate Link Cloaker links are switched off. Developers can turn them on with the ADN_FEATURES constant.
 * Updated to WP Foundation 0.1.10.

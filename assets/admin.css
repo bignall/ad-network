@@ -283,3 +283,22 @@
 	letter-spacing: 1px;
 	white-space: nowrap;
 }
+
+/* Settings: tables that span both columns of a settings tab. */
+.adn-placements-cell {
+	padding-left: 0;
+	padding-right: 0;
+}
+
+.adn-repeater td {
+	vertical-align: middle;
+}
+
+.adn-repeater .regular-text {
+	width: 100%;
+	max-width: 18em;
+}
+
+.adn-nowrap {
+	white-space: nowrap;
+}

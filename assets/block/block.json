@@ -5,18 +5,38 @@
 	"title": "Ad Spot",
 	"category": "widgets",
 	"icon": "megaphone",
-	"description": "Shows a random ad from a category, a size, or both. Higher-rated ads come up more often.",
-	"keywords": [ "ad", "advert", "banner", "sponsor" ],
+	"description": "Shows a random ad from a placement, a category, a size, or a category and size. Higher-rated ads come up more often.",
+	"keywords": [
+		"ad",
+		"advert",
+		"banner",
+		"sponsor"
+	],
 	"textdomain": "ad-network",
 	"attributes": {
-		"category": { "type": "string", "default": "" },
-		"size": { "type": "string", "default": "" },
-		"mobile": { "type": "string", "default": "" }
+		"placement": {
+			"type": "string",
+			"default": ""
+		},
+		"category": {
+			"type": "string",
+			"default": ""
+		},
+		"size": {
+			"type": "string",
+			"default": ""
+		},
+		"mobile": {
+			"type": "string",
+			"default": ""
+		}
 	},
 	"supports": {
 		"html": false,
 		"className": true,
-		"spacing": { "margin": true }
+		"spacing": {
+			"margin": true
+		}
 	},
 	"editorScript": "adn-block-editor",
 	"editorStyle": "adn-block-editor"

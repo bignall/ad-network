@@ -58,6 +58,7 @@ final class SettingsPage {
 	public static function assets( string $hook ): void {
 		if ( str_ends_with( $hook, '_page_' . self::SLUG ) ) {
 			wp_enqueue_style( 'adn-admin', App::url( 'assets/admin.css' ), array(), App::version() );
+			wp_enqueue_script( 'adn-settings', App::url( 'assets/settings.js' ), array(), App::version(), true );
 		}
 	}
 
@@ -162,6 +163,12 @@ final class SettingsPage {
 													<input type="number" min="1" max="50" class="small-text" name="<?php echo esc_attr( $s->field( 'placements', $key, 'paragraph' ) ); ?>" value="<?php echo esc_attr( (string) $config['paragraph'] ); ?>">
 												</label>
 											<?php endif; ?>
+											<?php if ( array_key_exists( 'every', $config ) ) : ?>
+												<label><?php esc_html_e( 'After every', 'ad-network' ); ?>
+													<input type="number" min="1" max="50" class="small-text" name="<?php echo esc_attr( $s->field( 'placements', $key, 'every' ) ); ?>" value="<?php echo esc_attr( (string) $config['every'] ); ?>">
+													<?php esc_html_e( 'posts', 'ad-network' ); ?>
+												</label>
+											<?php endif; ?>
 										</td>
 									</tr>
 								<?php endforeach; ?>
@@ -193,6 +200,78 @@ final class SettingsPage {
 				echo '</fieldset>';
 			}
 		);
+
+		$f->heading(
+			__( 'Custom placements', 'ad-network' ),
+			__( 'Your own placements. Set one up here, save, and it appears in the table above to choose its category and sizes. Place it with its shortcode, or pick it in the Ad Spot block or the Ad Slot widget; the automatic ones are also added for you. Change it here and every spot that uses it changes too.', 'ad-network' )
+		);
+		$f->rows( array( self::class, 'customPlacementRows' ) );
+	}
+
+	/**
+	 * The custom placements editor: one row per placement plus a blank row to add one.
+	 */
+	public static function customPlacementRows( Store $s ): void {
+		$rows   = Placements::custom();
+		$rows[] = array(
+			'key'      => '',
+			'label'    => '',
+			'location' => Placements::LOC_MANUAL,
+			'hook'     => '',
+			'priority' => Placements::DEFAULT_PRIORITY,
+		);
+		?>
+		<tr>
+			<td colspan="2" class="adn-placements-cell">
+				<table class="widefat adn-repeater" data-adn-repeater>
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Name', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Where', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Hook name and priority', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Shortcode', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Remove', 'ad-network' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $rows as $i => $row ) : ?>
+							<?php
+							$new  = '' === $row['key'];
+							$name = static fn ( string $field ): string => $s->field( 'custom_placements', (string) $i, $field );
+							?>
+							<tr<?php echo $new ? ' data-adn-template' : ''; ?>>
+								<td>
+									<input type="hidden" name="<?php echo esc_attr( $name( 'key' ) ); ?>" value="<?php echo esc_attr( $row['key'] ); ?>">
+									<input type="text" class="regular-text" name="<?php echo esc_attr( $name( 'label' ) ); ?>" value="<?php echo esc_attr( $row['label'] ); ?>" placeholder="<?php echo esc_attr( $new ? __( 'e.g. Homepage hero', 'ad-network' ) : '' ); ?>" aria-label="<?php esc_attr_e( 'Name', 'ad-network' ); ?>">
+								</td>
+								<td>
+									<select name="<?php echo esc_attr( $name( 'location' ) ); ?>" aria-label="<?php esc_attr_e( 'Where', 'ad-network' ); ?>" data-adn-location>
+										<?php foreach ( Placements::locations() as $value => $text ) : ?>
+											<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $row['location'], $value ); ?>><?php echo esc_html( $text ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</td>
+								<td>
+									<span data-adn-hook-fields>
+										<input type="text" class="regular-text code" name="<?php echo esc_attr( $name( 'hook' ) ); ?>" value="<?php echo esc_attr( $row['hook'] ); ?>" placeholder="wp_body_open" aria-label="<?php esc_attr_e( 'Hook name', 'ad-network' ); ?>">
+										<input type="number" class="small-text" min="-9999" max="9999" name="<?php echo esc_attr( $name( 'priority' ) ); ?>" value="<?php echo esc_attr( (string) $row['priority'] ); ?>" aria-label="<?php esc_attr_e( 'Priority', 'ad-network' ); ?>">
+									</span>
+								</td>
+								<td><?php echo $new ? '<span class="description">' . esc_html__( 'After saving', 'ad-network' ) . '</span>' : '<code>' . esc_html( sprintf( '[adn_slot placement="%s"]', $row['key'] ) ) . '</code>'; ?></td>
+								<td>
+									<?php if ( ! $new ) : ?>
+										<input type="checkbox" name="<?php echo esc_attr( $name( 'remove' ) ); ?>" value="1" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: placement name */ __( 'Remove %s', 'ad-network' ), $row['label'] ) ); ?>">
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+				<p><button type="button" class="button" data-adn-add-row><?php esc_html_e( 'Add another placement', 'ad-network' ); ?></button></p>
+				<p class="description"><?php esc_html_e( 'Between posts: on blog, category, tag and search pages, after every N posts (set N in the table above). Theme hook: the ad is printed wherever the theme or a builder runs that action, e.g. wp_body_open; the priority orders it among other things on the same hook. Hooks that run after the page footer has printed its scripts can\'t show ads.', 'ad-network' ); ?></p>
+			</td>
+		</tr>
+		<?php
 	}
 
 	public static function sizesTab( Fields $f ): void {
@@ -222,6 +301,77 @@ final class SettingsPage {
 				}
 			);
 		}
+
+		$f->heading(
+			__( 'Custom sizes', 'ad-network' ),
+			__( 'Your own sizes, in pixels. A new size is turned on when you save it, and appears in the lists above and everywhere sizes are chosen. Ads using a size you remove stop showing until you give them another size.', 'ad-network' )
+		);
+		$f->rows( array( self::class, 'customSizeRows' ) );
+	}
+
+	/**
+	 * The custom sizes editor: one row per size plus a blank row to add one.
+	 */
+	public static function customSizeRows( Store $s ): void {
+		$rows   = Sizes::custom();
+		$rows[] = array(
+			'key'    => '',
+			'label'  => '',
+			'width'  => '',
+			'height' => '',
+			'format' => Sizes::FORMAT_RECTANGLE,
+		);
+		?>
+		<tr>
+			<td colspan="2" class="adn-placements-cell">
+				<table class="widefat adn-repeater" data-adn-repeater>
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Name', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Width × height (px)', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Type', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Shortcode size', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Remove', 'ad-network' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $rows as $i => $row ) : ?>
+							<?php
+							$new  = '' === $row['key'];
+							$name = static fn ( string $field ): string => $s->field( 'custom_sizes', (string) $i, $field );
+							?>
+							<tr<?php echo $new ? ' data-adn-template' : ''; ?>>
+								<td>
+									<input type="hidden" name="<?php echo esc_attr( $name( 'key' ) ); ?>" value="<?php echo esc_attr( $row['key'] ); ?>">
+									<input type="text" class="regular-text" name="<?php echo esc_attr( $name( 'label' ) ); ?>" value="<?php echo esc_attr( $row['label'] ); ?>" placeholder="<?php echo esc_attr( $new ? __( 'e.g. Hero banner', 'ad-network' ) : '' ); ?>" aria-label="<?php esc_attr_e( 'Name', 'ad-network' ); ?>">
+								</td>
+								<td class="adn-nowrap">
+									<input type="number" class="small-text" min="1" max="<?php echo esc_attr( (string) Sizes::MAX_DIMENSION ); ?>" name="<?php echo esc_attr( $name( 'width' ) ); ?>" value="<?php echo esc_attr( (string) $row['width'] ); ?>" aria-label="<?php esc_attr_e( 'Width', 'ad-network' ); ?>">
+									×
+									<input type="number" class="small-text" min="1" max="<?php echo esc_attr( (string) Sizes::MAX_DIMENSION ); ?>" name="<?php echo esc_attr( $name( 'height' ) ); ?>" value="<?php echo esc_attr( (string) $row['height'] ); ?>" aria-label="<?php esc_attr_e( 'Height', 'ad-network' ); ?>">
+								</td>
+								<td>
+									<select name="<?php echo esc_attr( $name( 'format' ) ); ?>" aria-label="<?php esc_attr_e( 'Type', 'ad-network' ); ?>">
+										<?php foreach ( Sizes::customFormats() as $value => $text ) : ?>
+											<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $row['format'], $value ); ?>><?php echo esc_html( $text ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</td>
+								<td><?php echo $new ? '<span class="description">' . esc_html__( 'After saving', 'ad-network' ) . '</span>' : '<code>' . esc_html( $row['key'] ) . '</code>'; ?></td>
+								<td>
+									<?php if ( ! $new ) : ?>
+										<input type="checkbox" name="<?php echo esc_attr( $name( 'remove' ) ); ?>" value="1" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: size name */ __( 'Remove %s', 'ad-network' ), $row['label'] ) ); ?>">
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+				<p><button type="button" class="button" data-adn-add-row><?php esc_html_e( 'Add another size', 'ad-network' ); ?></button></p>
+				<p class="description"><?php esc_html_e( 'The type decides which placements offer the size: banners for the header and footer, squares and rectangles or tall units for the sidebar and in-content. Custom placements and ad spots can use any type.', 'ad-network' ); ?></p>
+			</td>
+		</tr>
+		<?php
 	}
 
 	public static function trackingTab( Fields $f ): void {
@@ -260,7 +410,7 @@ final class SettingsPage {
 				$rows = array(
 					'[adn_slot category="hero"]'                         => __( 'a random ad from the category, any size (the page shifts when it loads)', 'ad-network' ),
 					'[adn_slot category="hero" size="leaderboard"]'      => __( 'only ads of that size from the category, with the space reserved', 'ad-network' ),
-					'[adn_slot placement="sidebar"]'                     => __( 'a placement, with its settings from the Placements tab', 'ad-network' ),
+					'[adn_slot placement="sidebar"]'                     => __( 'a placement (built-in or custom), with its settings from the Placements tab', 'ad-network' ),
 					'[adn_slot size="medium_rectangle"]'                 => __( 'any ad of a size that is on', 'ad-network' ),
 					'[adn_slot size="leaderboard" mobile="mobile_banner"]' => __( 'a different size on phones ("none" hides it)', 'ad-network' ),
 				);

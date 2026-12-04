@@ -22,9 +22,118 @@ final class Frontend {
 		add_action( 'wp_enqueue_scripts', array( self::class, 'register' ) );
 		add_action( 'wp_body_open', array( self::class, 'header' ), 5 );
 		add_action( 'wp_footer', array( self::class, 'footer' ), 5 );
-		// After every slot is printed (footer is at 5), before footer scripts print (at 20).
-		add_action( 'wp_footer', array( self::class, 'maybeEnqueue' ), 15 );
+		// After every slot is printed (footer is at 5), just before footer scripts print (at 20).
+		add_action( 'wp_footer', array( self::class, 'maybeEnqueue' ), 19 );
 		add_filter( 'the_content', array( self::class, 'inContent' ), 20 );
+
+		// Custom placements between posts: classic themes' main loop, and block themes' Query Loop.
+		add_action( 'loop_start', array( self::class, 'loopStart' ) );
+		add_action( 'the_post', array( self::class, 'betweenPostsClassic' ), 10, 2 );
+		add_filter( 'render_block_core/post-template', array( self::class, 'betweenPostsBlocks' ) );
+
+		// Custom placements on theme hooks.
+		foreach ( Placements::customAt( Placements::LOC_HOOK ) as $placement ) {
+			$key = (string) $placement['key'];
+			add_action(
+				(string) $placement['hook'],
+				static function () use ( $key ): void {
+					if ( self::active() ) {
+						echo Slot::forPlacement( $key ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					}
+				},
+				(int) $placement['priority']
+			);
+		}
+	}
+
+	/** @var array<int, int> Posts seen so far in each main loop, by query object. */
+	private static array $seen = array();
+
+	/** Whether this page lists posts (blog, archive, search), where "between posts" placements go. */
+	private static function isListing(): bool {
+		return ( is_home() || is_archive() || is_search() ) && ! is_singular();
+	}
+
+	/**
+	 * Custom placements between posts, with how often each one repeats.
+	 *
+	 * @return array<string, int> Placement key => every N posts.
+	 */
+	private static function betweenPlacements(): array {
+		$out = array();
+		foreach ( Placements::customAt( Placements::LOC_BETWEEN_POSTS ) as $placement ) {
+			$config = Placements::config( (string) $placement['key'] );
+			if ( $config && ! empty( $config['enabled'] ) ) {
+				$out[ (string) $placement['key'] ] = max( 1, (int) ( $config['every'] ?? 3 ) );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Slots due before the post at a 0-based position: after every N posts, never before the first.
+	 */
+	public static function slotsBefore( int $index ): string {
+		if ( $index < 1 ) {
+			return '';
+		}
+		$out = '';
+		foreach ( self::betweenPlacements() as $key => $every ) {
+			if ( 0 === $index % $every ) {
+				$out .= Slot::forPlacement( $key );
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * @param \WP_Query $query Query whose loop is starting.
+	 */
+	public static function loopStart( $query ): void {
+		if ( $query instanceof \WP_Query ) {
+			self::$seen[ spl_object_id( $query ) ] = 0;
+		}
+	}
+
+	/**
+	 * Classic themes: print due slots just before each post of the main loop on listing pages.
+	 *
+	 * @param \WP_Post  $post  Post.
+	 * @param \WP_Query $query Query.
+	 */
+	public static function betweenPostsClassic( $post, $query = null ): void {
+		// Block themes render their Query Loop into a string, so anything echoed here would land at
+		// the top of the page; betweenPostsBlocks() handles them.
+		if ( wp_is_block_theme() || ! $query instanceof \WP_Query || ! $query->is_main_query() || ! $query->in_the_loop || is_admin() || ! self::active() || ! self::isListing() ) {
+			return;
+		}
+		$id    = spl_object_id( $query );
+		$index = self::$seen[ $id ] ?? 0;
+		self::$seen[ $id ] = $index + 1;
+		echo self::slotsBefore( $index ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+
+	/**
+	 * Block themes: put due slots between the posts of a Query Loop on listing pages, each in its
+	 * own list item so grid layouts keep working.
+	 */
+	public static function betweenPostsBlocks( string $html ): string {
+		if ( ! self::active() || ! self::isListing() || ! self::betweenPlacements() ) {
+			return $html;
+		}
+		$parts = preg_split( '/(?=<li\b[^>]*\bclass="[^"]*\bwp-block-post\b)/', $html );
+		if ( ! is_array( $parts ) || count( $parts ) < 3 ) {
+			return $html;
+		}
+		$out = array_shift( $parts );
+		foreach ( $parts as $index => $part ) {
+			$slots = self::slotsBefore( $index );
+			if ( '' !== $slots ) {
+				$out .= '<li class="adn-between-posts">' . $slots . '</li>';
+			}
+			$out .= $part;
+		}
+		return $out;
 	}
 
 	/** Whether ads should appear on the current request at all. */
@@ -82,7 +191,8 @@ final class Frontend {
 	}
 
 	/**
-	 * Insert the in-content slot after paragraph N of the main post, if the post is long enough.
+	 * Insert the in-content slot after paragraph N of the main post, if the post is long enough,
+	 * and custom placements before the content, after it, or after their paragraph.
 	 */
 	public static function inContent( string $content ): string {
 		if ( ! self::active() || ! is_singular() || ! in_the_loop() || ! is_main_query() ) {
@@ -94,11 +204,26 @@ final class Frontend {
 		if ( get_post_meta( (int) get_the_ID(), '_adn_hide_ads', true ) ) {
 			return $content;
 		}
+
 		$config = Placements::config( 'in_content' );
-		if ( ! $config || empty( $config['enabled'] ) ) {
-			return $content;
+		if ( $config && ! empty( $config['enabled'] ) ) {
+			$content = self::insertAfterParagraph( $content, Slot::forPlacement( 'in_content' ), (int) $config['paragraph'] );
 		}
-		return self::insertAfterParagraph( $content, Slot::forPlacement( 'in_content' ), (int) $config['paragraph'] );
+
+		foreach ( Placements::customAt( Placements::LOC_AFTER_PARAGRAPH ) as $placement ) {
+			$key    = (string) $placement['key'];
+			$config = Placements::config( $key );
+			if ( $config && ! empty( $config['enabled'] ) ) {
+				$content = self::insertAfterParagraph( $content, Slot::forPlacement( $key ), (int) ( $config['paragraph'] ?? 3 ) );
+			}
+		}
+		foreach ( Placements::customAt( Placements::LOC_BEFORE_CONTENT ) as $placement ) {
+			$content = Slot::forPlacement( (string) $placement['key'] ) . $content;
+		}
+		foreach ( Placements::customAt( Placements::LOC_AFTER_CONTENT ) as $placement ) {
+			$content .= Slot::forPlacement( (string) $placement['key'] );
+		}
+		return $content;
 	}
 
 	/**

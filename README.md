@@ -11,7 +11,7 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 1 | Sizes, placements, ads (image/HTML), cache-safe JS rotation, event logging | Done (0.1.0) |
 | 2 | Daily rollups, pruning, stats pages, CSV export | Done (0.2.0), off by default since 0.4.0 |
 | — | To-do Hub integration | Done (0.3.0), off by default since 0.4.0 |
-| 2.5 | Ad categories, 1–5 star ratings, Ad Spot block, simplified first release | **Done (0.4.0)** |
+| 2.5 | Ad categories, 1–5 star ratings, Ad Spot block, custom sizes and placements, simplified first release | **Done (0.4.0)** |
 | 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
@@ -26,8 +26,10 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 - **Rating.** Each ad has 1–5 stars. Ads are picked at random, weighted by stars: a 5-star ad comes
   up five times as often as a 1-star ad in the same spot. New ads start at 3 stars.
 - **Sizes.** Standard IAB units (leaderboard 728×90, medium rectangle 300×250, half page 300×600,
-  ...). The admin chooses which sizes the site uses in **Ads → Settings**. Add more with the
-  `adn_sizes` filter.
+  ...), plus **custom sizes** the admin adds under **Ads → Settings → Sizes** (name, width,
+  height and type). The admin chooses which sizes the site uses; a new custom size starts on. Use a
+  custom size's key in shortcodes, e.g. `[adn_slot size="hero-banner"]`. Developers can also use
+  the `adn_sizes` filter.
 - **Ad spots.** A spot asks for a category, a size, or both:
   - **Category only:** any ad in the category, whatever its size. No space is reserved, so the
     page shifts a little when the ad loads. That's the admin's choice.
@@ -39,8 +41,21 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 - **Settings.** **Ads → Settings** is a tabbed page (WP Foundation's settings page): General,
   Placements, Sizes and Placing ads, plus Tracking and To-do list when those features are on.
 - **Placements.** Header (after `<body>`), footer, in-content (after paragraph *N*) and sidebar
-  are added automatically when turned on in **Ads → Settings → Placements**. Each has a category (or all ads),
-  a desktop size and a phone size ("Any size" needs a category). Add more with `adn_placements`.
+  are built in. Each has a category (or all ads), a desktop size and a phone size ("Any size"
+  needs a category), set in **Ads → Settings → Placements**.
+- **Custom placements.** Named, reusable spots, also under **Ads → Settings → Placements**. Set
+  the category and sizes once; every spot that uses the placement follows. Each has a *Where*:
+  - **Only where I place it:** `[adn_slot placement="homepage-hero"]`, the Ad Spot block's
+    Placement choice, the Ad Slot widget or `adn_slot( 'homepage-hero' )`.
+  - **Before / after post content**, or **after paragraph N**, on the post types chosen under
+    "In-content ads on".
+  - **Between posts** on blog, archive and search pages, after every *N* posts. Works with classic
+    themes' loop and block themes' Query Loop.
+  - **At a theme hook:** any action hook by name, with a priority. Hooks that run after
+    `wp_footer` priority 19 are too late for the ad loader.
+
+  Every custom placement can also be placed by hand with its shortcode. Developers can add
+  placements with the `adn_placements` filter.
 - **Page caches.** Spots are printed empty, so the cached HTML is the same for everyone.
   `assets/frontend.js` asks `POST /wp-json/adn/v1/serve` which ad goes in each spot. There is one
   request per page and the same ad never appears twice on a page.
@@ -49,8 +64,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 
 ## Placing ads
 
-**Block editor:** add the **Ad Spot** block (Widgets) and choose a category, a size and the
-phone size in the block settings. The editor shows a labelled placeholder; the ad appears on the
+**Block editor:** add the **Ad Spot** block (Widgets) and choose a placement, or a category, a
+size and the phone size, in the block settings. The editor shows a labelled placeholder; the ad appears on the
 site.
 
 **Shortcode** (posts, Etch, widgets, any builder that renders shortcodes):
@@ -62,6 +77,8 @@ site.
 [adn_slot size="medium_rectangle"]                  any 300×250 ad
 [adn_slot size="half_page" mobile="none"]           hidden on phones
 [adn_slot placement="sidebar"]                      use a placement's settings
+[adn_slot placement="homepage-hero"]                a custom placement
+[adn_slot size="hero-banner"]                       a custom size
 ```
 
 **Theme templates:**
@@ -71,7 +88,7 @@ site.
 <?php adn_slot( 'sidebar' ); ?>
 ```
 
-There's also an **Ad Slot** widget with the same choices. Spots added to the page after load can
+There's also an **Ad Slot** widget with the same choices, including the placement. Spots added to the page after load can
 be filled with `window.adnLoad()`.
 
 **Etch:** use the shortcode in a Shortcode/Code element. Etch also passes the Ad Spot block
