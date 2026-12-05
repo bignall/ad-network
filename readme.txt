@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.7.0
+Stable tag: 0.7.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,6 +22,9 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.7.1 =
+* Clearer "Pick from" when making a content source: first the kind of content (Posts, Pages, Questions...), then whether to show the items themselves or their comments.
 
 = 0.7.0 =
 * Make your own content sources under Ads → Settings → Content sources, without code: a name, posts or comments of any post type, optionally only some categories, tags or other terms, and whether "newest" means published, last updated or a date in a custom field. Each has its own pool, half-life and order.
