@@ -222,7 +222,7 @@ shows the same kind of pick as a plain list of links (`post_type` and `category`
 
 ## Sharing ads between sites
 
-**Ads → Share & import** (administrators).
+**Ads → Share & import** (administrators), built on WP Foundation's settings page: a **Share** tab and an **Import** tab. Its option (`adn_share`) is empty for now; connected sites will be kept there.
 
 - **Share.** Make a key for each site you share with (it's shown once; only a hash is kept) and
   give that site your address and the key. **Revoke** stops one site without touching the others;
