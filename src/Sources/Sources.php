@@ -15,7 +15,8 @@
  *   ) );
  *
  * and shows it with adn_source_spot( 'acme/recent-posts', 6, $args ) or
- * [adn_slot source="acme/recent-posts" count="6"].
+ * [adn_slot source="acme/recent-posts" count="6"]. $args may hold 'look' (links, cards or
+ * excerpts, cleaned by Ad Network) for sources that use the built-in Looks.
  *
  * @package AdNetwork
  */
@@ -164,7 +165,13 @@ final class Sources {
 	 */
 	public static function cleanArgs( string $key, array $raw ): array {
 		$callback = self::$sources[ $key ]['args'] ?? null;
-		return null !== $callback ? (array) $callback( $raw ) : array();
+		$out      = null !== $callback ? (array) $callback( $raw ) : array();
+		// The look is Ad Network's: every source gets it cleaned, and those that draw their own
+		// lists ignore it.
+		if ( isset( $raw['look'] ) ) {
+			$out['look'] = Looks::clean( $raw['look'] );
+		}
+		return $out;
 	}
 
 	/**

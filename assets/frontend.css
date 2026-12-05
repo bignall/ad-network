@@ -82,3 +82,81 @@
 	max-width: none;
 	overflow: visible;
 }
+
+/* Content source lists (built-in looks). Fonts and colours come from the theme. */
+.adn-posts,
+.adn-comments {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.adn-posts--links .adn-post,
+.adn-posts--excerpts .adn-post,
+.adn-comment {
+	margin: 0 0 0.75em;
+}
+
+.adn-posts--excerpts .adn-post {
+	margin-bottom: 1.5em;
+}
+
+.adn-post__title {
+	font-weight: 600;
+}
+
+.adn-post__date,
+.adn-comment__meta {
+	display: block;
+	font-size: 0.85em;
+	opacity: 0.75;
+}
+
+.adn-post__excerpt {
+	margin: 0.35em 0 0;
+}
+
+.adn-comment__text {
+	display: block;
+}
+
+.adn-posts--cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+	gap: 1.5rem;
+}
+
+.adn-posts--cards .adn-post {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35em;
+	margin: 0;
+}
+
+.adn-post__link {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6em;
+	color: inherit;
+	text-decoration: none;
+}
+
+.adn-post__link:hover .adn-post__title,
+.adn-post__link:focus-visible .adn-post__title {
+	text-decoration: underline;
+}
+
+.adn-post__image {
+	display: block;
+	aspect-ratio: 16 / 10;
+	overflow: hidden;
+	border-radius: 6px;
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.adn-post__img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}

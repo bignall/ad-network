@@ -1,7 +1,7 @@
 <?php
 /**
- * The "Ad Spot" block: a placement's slot, or a slot with a category, a size, or both,
- * rendered on the server.
+ * The "Ad Spot" block: a placement's slot, or a slot with a category, a size, or both, or a
+ * content source's list in one of the built-in looks, rendered on the server.
  *
  * Etch passes blocks from other plugins through to the front end, so the block works on Etch
  * pages too; in Etch's own editor the [adn_slot] shortcode is easier to set up.
@@ -18,6 +18,10 @@ use AdNetwork\App;
 use AdNetwork\Placements;
 use AdNetwork\Settings;
 use AdNetwork\Sizes;
+use AdNetwork\Sources\CustomSources;
+use AdNetwork\Sources\Looks;
+use AdNetwork\Sources\RandomPosts;
+use AdNetwork\Sources\Sources;
 
 final class Block {
 
@@ -72,6 +76,23 @@ final class Block {
 				'enabled' => Placements::isEnabled( $key ),
 			);
 		}
+		$sources = array();
+		foreach ( Sources::all() as $key => $source ) {
+			$row       = CustomSources::get( $key );
+			$sources[] = array(
+				'value' => $key,
+				'label' => $source['label'],
+				// Only Ad Network's own post lists use the looks; others draw their own.
+				'looks' => RandomPosts::SOURCE === $key || ( null !== $row && CustomSources::KIND_POSTS === $row['kind'] ),
+			);
+		}
+		$looks = array();
+		foreach ( Looks::all() as $value => $text ) {
+			$looks[] = array(
+				'value' => $value,
+				'label' => $text,
+			);
+		}
 		wp_add_inline_script(
 			self::EDITOR_HANDLE,
 			'window.adnBlock=' . wp_json_encode(
@@ -80,6 +101,9 @@ final class Block {
 					'categories' => $categories,
 					'sizes'      => $sizes,
 					'unknownAny' => Settings::unknownCategoryShowsAny(),
+					'sources'    => $sources,
+					'looks'      => $looks,
+					'maxCount'   => Sources::MAX_COUNT,
 				)
 			) . ';',
 			'before'
@@ -92,6 +116,11 @@ final class Block {
 	public static function render( array $attributes ): string {
 		if ( ! Frontend::active() ) {
 			return '';
+		}
+		if ( 'source' === ( $attributes['show'] ?? 'ads' ) ) {
+			$source = (string) ( $attributes['source'] ?? '' );
+			$slot   = '' !== $source ? Slot::forSource( $source, (int) ( $attributes['count'] ?? 3 ), array( 'look' => (string) ( $attributes['look'] ?? Looks::LINKS ) ) ) : '';
+			return '' !== $slot ? sprintf( '<div %s>%s</div>', get_block_wrapper_attributes(), $slot ) : '';
 		}
 		$placement = sanitize_key( (string) ( $attributes['placement'] ?? '' ) );
 		$slot      = '' !== $placement ? Slot::forPlacement( $placement ) : Slot::fromArgs(

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Ad Network
  * Description:       Run your own ads: image and HTML ads grouped into categories and rated 1–5 stars, shown at random (higher-rated ads more often) with a shortcode, block, widget or automatic placements. Page-cache safe.
- * Version:           0.7.1
+ * Version:           0.8.0
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            RB Creative Solutions

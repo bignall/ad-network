@@ -5,12 +5,15 @@
 	"title": "Ad Spot",
 	"category": "widgets",
 	"icon": "megaphone",
-	"description": "Shows a random ad from a placement, a category, a size, or a category and size. Higher-rated ads come up more often.",
+	"description": "Shows a random ad from a placement, a category or a size, or a random pick from a content source (your posts, comments, or a plugin's list). Higher-rated ads and newer items come up more often.",
 	"keywords": [
 		"ad",
 		"advert",
 		"banner",
-		"sponsor"
+		"sponsor",
+		"random",
+		"posts",
+		"content source"
 	],
 	"textdomain": "ad-network",
 	"attributes": {
@@ -29,6 +32,22 @@
 		"mobile": {
 			"type": "string",
 			"default": ""
+		},
+		"show": {
+			"type": "string",
+			"default": "ads"
+		},
+		"source": {
+			"type": "string",
+			"default": ""
+		},
+		"count": {
+			"type": "number",
+			"default": 3
+		},
+		"look": {
+			"type": "string",
+			"default": "links"
 		}
 	},
 	"supports": {

@@ -7,7 +7,7 @@
  * custom field. It gets the usual pool, half-life and order settings, and is used by name:
  *
  *   adn_random = home-posts                     in an Etch WP Query loop, or any WP_Query
- *   [adn_slot source="home-posts" count="3"]    a plain list of links
+ *   [adn_slot source="home-posts" count="3" look="cards"]    a list (see Looks)
  *
  * @package AdNetwork
  */
@@ -85,7 +85,7 @@ final class CustomSources {
 					'description' => self::summary( $row ),
 					'type'        => self::KIND_POSTS === $kind ? Sources::TYPE_POSTS : Sources::TYPE_COMMENTS,
 					'items'       => static fn ( int $pool ): array => self::KIND_POSTS === $kind ? self::postItems( $row, array(), $pool ) : self::commentItems( $row, $pool ),
-					'render'      => static fn ( array $ids ): string => self::KIND_POSTS === $kind ? self::renderPosts( $ids ) : self::renderComments( $ids ),
+					'render'      => static fn ( array $ids, array $args ): string => self::KIND_POSTS === $kind ? Looks::posts( $ids, (string) ( $args['look'] ?? Looks::LINKS ) ) : Looks::comments( $ids ),
 					'defaults'    => array(
 						'pool'      => Sources::DEFAULT_POOL,
 						'half_life' => Sources::DEFAULT_HALF_LIFE,
@@ -241,44 +241,6 @@ final class CustomSources {
 			);
 		}
 		return $out;
-	}
-
-	/**
-	 * A plain list of post links (step one: richer looks come later).
-	 *
-	 * @param list<int|string> $ids Posts, in the order to show.
-	 */
-	public static function renderPosts( array $ids ): string {
-		return RandomPosts::render( array_map( 'intval', $ids ), array() );
-	}
-
-	/**
-	 * A plain list of comments: the start of the comment, who wrote it and on what.
-	 *
-	 * @param list<int|string> $ids Comments, in the order to show.
-	 */
-	public static function renderComments( array $ids ): string {
-		$html = '';
-		foreach ( $ids as $id ) {
-			$comment = get_comment( (int) $id );
-			if ( ! $comment instanceof \WP_Comment || '1' !== (string) $comment->comment_approved ) {
-				continue;
-			}
-			$html .= sprintf(
-				'<li class="adn-comments__item"><a href="%1$s"><span class="adn-comments__text">%2$s</span> <span class="adn-comments__meta">%3$s</span></a></li>',
-				esc_url( (string) get_comment_link( $comment ) ),
-				esc_html( wp_trim_words( wp_strip_all_tags( (string) $comment->comment_content ), 20 ) ),
-				esc_html(
-					sprintf(
-						/* translators: 1: comment author, 2: post title. */
-						__( '%1$s on %2$s', 'ad-network' ),
-						get_comment_author( $comment ),
-						get_the_title( (int) $comment->comment_post_ID )
-					)
-				)
-			);
-		}
-		return '' !== $html ? '<ul class="adn-comments">' . $html . '</ul>' : '';
 	}
 
 	/**

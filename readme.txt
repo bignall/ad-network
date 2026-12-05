@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.7.1
+Stable tag: 0.8.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,6 +22,12 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.8.0 =
+* Built-in looks for content source lists: links, cards with image, or title and excerpt. Choose one per spot with [adn_slot source="home-posts" look="cards"] or in the Ad Spot block. They use your theme's fonts and colours.
+* The Ad Spot block can show a content source: choose Show → A content source, then the source, how many and the look.
+* Extra shortcode attributes go to the source, e.g. [adn_slot source="adn/posts" category="12"].
+* New developer guide (docs/content-sources.md) with a complete example source.
 
 = 0.7.1 =
 * Clearer "Pick from" when making a content source: first the kind of content (Posts, Pages, Questions...), then whether to show the items themselves or their comments.

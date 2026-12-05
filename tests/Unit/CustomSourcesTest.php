@@ -101,4 +101,14 @@ final class CustomSourcesTest extends TestCase {
 		$this->assertSame( '', Sources::type( 'acme/other' ) );
 		$this->assertSame( array( array( 'id' => 5, 'time' => 1 ) ), Sources::items( 'acme/books', 10 ) );
 	}
+
+	public function test_looks_are_cleaned_for_every_source(): void {
+		$this->assertSame( 'cards', \AdNetwork\Sources\Looks::clean( ' Cards ' ) );
+		$this->assertSame( 'links', \AdNetwork\Sources\Looks::clean( 'carousel' ) );
+		Sources::register( 'acme/own', array( 'items' => static fn (): array => array(), 'render' => static fn (): string => '', 'args' => static fn ( array $raw ): array => array( 'n' => (int) ( $raw['n'] ?? 0 ) ) ) );
+		Sources::register( 'plain', array( 'items' => static fn (): array => array(), 'render' => static fn (): string => '' ) );
+		$this->assertSame( array( 'n' => 2, 'look' => 'excerpts' ), Sources::cleanArgs( 'acme/own', array( 'n' => '2', 'look' => 'excerpts', 'evil' => 'x' ) ) );
+		$this->assertSame( array( 'look' => 'links' ), Sources::cleanArgs( 'plain', array( 'look' => '<script>' ) ) );
+		$this->assertSame( array(), Sources::cleanArgs( 'plain', array( 'other' => 1 ) ), 'No look asked for, none added.' );
+	}
 }

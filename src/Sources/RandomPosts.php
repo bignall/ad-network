@@ -11,7 +11,7 @@
  * favour new ones and the order to show them in are set under Ads → Settings → Content sources →
  * Random posts. The pick happens when the page is built, so a cached page keeps it.
  *
- * The same settings serve [adn_slot source="adn/posts" count="3"], a plain list of post links.
+ * The same settings serve [adn_slot source="adn/posts" count="3" look="cards"] (see Looks).
  *
  * @package AdNetwork
  */
@@ -120,7 +120,7 @@ final class RandomPosts {
 		if ( null !== $row && CustomSources::KIND_POSTS === $row['kind'] ) {
 			$items = self::candidates( $vars, $config['pool'], $row );         // The loop's posts, within the source.
 		} elseif ( self::SOURCE !== $key && Sources::TYPE_POSTS === Sources::type( $key ) ) {
-			$items = Sources::items( $key, $config['pool'] );                  // A plugin's own list of posts.
+			$items = Sources::items( $key, $config['pool'], Sources::cleanArgs( $key, array() ) ); // A plugin's own list of posts.
 		} else {
 			$items = self::candidates( $vars, $config['pool'] );               // The loop's posts, the source's settings.
 		}
@@ -209,19 +209,12 @@ final class RandomPosts {
 	}
 
 	/**
-	 * A plain list of links to the picked posts, for the shortcode.
+	 * The picked posts in the spot's look, for the shortcode and block.
 	 *
 	 * @param list<int>            $ids  Picked posts, in the order to show.
 	 * @param array<string, mixed> $args Cleaned args.
 	 */
-	public static function render( array $ids, array $args ): string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
-		$html = '';
-		foreach ( $ids as $id ) {
-			$post = get_post( (int) $id );
-			if ( $post instanceof \WP_Post && 'publish' === $post->post_status ) {
-				$html .= '<li class="adn-posts__item"><a href="' . esc_url( (string) get_permalink( $post ) ) . '">' . esc_html( get_the_title( $post ) ) . '</a></li>';
-			}
-		}
-		return '' !== $html ? '<ul class="adn-posts">' . $html . '</ul>' : '';
+	public static function render( array $ids, array $args ): string {
+		return Looks::posts( $ids, (string) ( $args['look'] ?? Looks::LINKS ) );
 	}
 }
