@@ -1,6 +1,6 @@
 /**
  * Ad Spot block (editor). Rendered on the server, so the editor shows a labelled placeholder
- * with the spot's settings instead of a live ad. No build step: uses the wp.* globals.
+ * with the spot's settings instead of a live ad or list. No build step: uses the wp.* globals.
  */
 ( function ( wp ) {
 	'use strict';
@@ -13,7 +13,94 @@
 	var PanelBody = wp.components.PanelBody;
 	var SelectControl = wp.components.SelectControl;
 	var Notice = wp.components.Notice;
-	var cfg = window.adnBlock || { placements: [], categories: [], sizes: [] };
+	var RangeControl = wp.components.RangeControl;
+	var cfg = window.adnBlock || { placements: [], categories: [], sizes: [], sources: [], looks: [], maxCount: 50 };
+	cfg.sources = cfg.sources || [];
+	cfg.looks = cfg.looks || [];
+
+	var showOptions = [
+		{ value: 'ads', label: __( 'Ads', 'ad-network' ) },
+		{ value: 'source', label: __( 'A content source (posts, comments...)', 'ad-network' ) },
+	];
+
+	function showControl( a, set ) {
+		return el( SelectControl, {
+			label: __( 'Show', 'ad-network' ),
+			value: a.show || 'ads',
+			options: showOptions,
+			onChange: function ( v ) { set( { show: v } ); },
+			__nextHasNoMarginBottom: true,
+			__next40pxDefaultSize: true,
+		} );
+	}
+
+	function editSource( props ) {
+		var a = props.attributes;
+		var set = props.setAttributes;
+		var source = null;
+		cfg.sources.forEach( function ( s ) {
+			if ( s.value === a.source ) {
+				source = s;
+			}
+		} );
+		var sourceOptions = [ { value: '', label: __( 'Choose a source', 'ad-network' ) } ].concat( cfg.sources );
+		var summary = ! a.source
+			? __( 'Choose a content source in the block settings.', 'ad-network' )
+			: sprintf(
+				/* translators: 1: source name, 2: number of items, 3: look */
+				__( '%1$s · %2$d items · %3$s', 'ad-network' ),
+				source ? source.label : a.source,
+				a.count || 3,
+				source && source.looks ? label( cfg.looks, a.look, a.look ) : __( 'its own look', 'ad-network' )
+			);
+
+		return el(
+			'div',
+			useBlockProps( { className: 'adn-block-placeholder' + ( a.source ? '' : ' is-incomplete' ) } ),
+			el(
+				InspectorControls,
+				null,
+				el(
+					PanelBody,
+					{ title: __( 'Ad spot', 'ad-network' ) },
+					showControl( a, set ),
+					el( SelectControl, {
+						label: __( 'Content source', 'ad-network' ),
+						value: a.source,
+						options: sourceOptions,
+						onChange: function ( v ) { set( { source: v } ); },
+						help: __( 'Make your own under Ads → Settings → Content sources, and set there how each one picks.', 'ad-network' ),
+						__nextHasNoMarginBottom: true,
+						__next40pxDefaultSize: true,
+					} ),
+					a.source && ! source
+						? el( Notice, { status: 'warning', isDismissible: false }, __( 'This source no longer exists, so the spot shows nothing.', 'ad-network' ) )
+						: null,
+					el( RangeControl, {
+						label: __( 'How many', 'ad-network' ),
+						value: a.count || 3,
+						min: 1,
+						max: cfg.maxCount || 50,
+						onChange: function ( v ) { set( { count: v || 3 } ); },
+						__nextHasNoMarginBottom: true,
+						__next40pxDefaultSize: true,
+					} ),
+					source && ! source.looks ? null : el( SelectControl, {
+						label: __( 'Look', 'ad-network' ),
+						value: a.look,
+						options: cfg.looks,
+						onChange: function ( v ) { set( { look: v } ); },
+						help: source ? null : __( 'For your own sources and Random posts. Sources from other plugins have their own look.', 'ad-network' ),
+						__nextHasNoMarginBottom: true,
+						__next40pxDefaultSize: true,
+					} )
+				)
+			),
+			el( 'span', { className: 'adn-block-placeholder__title' }, __( 'Content source', 'ad-network' ) ),
+			el( 'span', { className: 'adn-block-placeholder__summary' }, summary ),
+			el( 'span', { className: 'adn-block-placeholder__note' }, __( 'A random pick appears here on the site, with newer items more likely.', 'ad-network' ) )
+		);
+	}
 
 	function label( list, value, fallback ) {
 		for ( var i = 0; i < list.length; i++ ) {
@@ -25,6 +112,9 @@
 	}
 
 	function edit( props ) {
+		if ( 'source' === props.attributes.show ) {
+			return editSource( props );
+		}
 		var a = props.attributes;
 		var set = props.setAttributes;
 
@@ -76,6 +166,7 @@
 				el(
 					PanelBody,
 					{ title: __( 'Ad spot', 'ad-network' ) },
+					showControl( a, set ),
 					el( SelectControl, {
 						label: __( 'Placement', 'ad-network' ),
 						value: a.placement,

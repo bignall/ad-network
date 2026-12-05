@@ -14,7 +14,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 2.5 | Ad categories, 1–5 star ratings, Ad Spot block, custom sizes and placements, simplified first release | Done (0.4.0) |
 | 2.6 | Content sources: random, recency-weighted lists from other plugins | Done (0.5.0) |
 | 2.7 | Random posts in any post loop (`adn_random`) | Done (0.6.0) |
-| 2.8 | Named content sources made in the settings, per-loop settings | **Done (0.7.0)** |
+| 2.8 | Named content sources made in the settings, per-loop settings | Done (0.7.0) |
+| 2.9 | Built-in looks, content sources in the Ad Spot block, developer guide | **Done (0.8.0)** |
 | 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
@@ -116,8 +117,15 @@ Then:
 
 ```
 adn_random = home-posts                          in an Etch WP Query loop (or any WP_Query)
-[adn_slot source="home-posts" count="3"]         a plain list of links (posts or comments)
+[adn_slot source="home-posts" count="3" look="cards"]   a list in one of the built-in looks
 ```
+
+**Looks** (`look=`, or *Look* in the Ad Spot block): `links` (default), `cards` (featured image,
+title and date in a grid) or `excerpts` (title, date and excerpt). They inherit the theme's fonts
+and colours; the markup uses `adn-posts`, `adn-post`, `adn-post__title`, `adn-post__image`,
+`adn-post__date` and `adn-post__excerpt` classes for further styling. Comment sources have one
+look. In the **Ad Spot** block choose *Show → A content source*, then the source, how many and
+the look.
 
 In a loop, the loop's own filters and `posts_per_page` still apply on top of the source's.
 `adn_random = true` uses the built-in **Random posts** source; a name that isn't a source
@@ -130,6 +138,9 @@ falls back to it too. A loop can change the settings for itself:
 | `adn_order` | `random` or `newest` |
 
 ### From a plugin (code)
+
+The full guide, with a complete example plugin, is in
+[docs/content-sources.md](docs/content-sources.md).
 
 
 A content source is a list another plugin builds on each page view, such as Pulse Question's
