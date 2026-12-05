@@ -12,7 +12,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 2 | Daily rollups, pruning, stats pages, CSV export | Done (0.2.0), off by default since 0.4.0 |
 | — | To-do Hub integration | Done (0.3.0), off by default since 0.4.0 |
 | 2.5 | Ad categories, 1–5 star ratings, Ad Spot block, custom sizes and placements, simplified first release | Done (0.4.0) |
-| 2.6 | Content sources: random, recency-weighted lists from other plugins | **Done (0.5.0)** |
+| 2.6 | Content sources: random, recency-weighted lists from other plugins | Done (0.5.0) |
+| 2.7 | Random posts in any post loop (`adn_random`) | **Done (0.6.0)** |
 | 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
@@ -131,6 +132,22 @@ only, so a cached page keeps it.
 - **Caches:** the server puts its pick in the page (good for search engines and visitors without
   JavaScript). If the page is more than a minute old when it loads (it came from a cache), the
   browser asks `/wp-json/adn/v1/serve` for a fresh pick; if that fails, the first pick stays.
+
+### Random posts in a loop
+
+Add `adn_random` to any post query and it returns a random pick of the posts it would have
+found, newer ones more likely:
+
+```php
+new WP_Query( array( 'posts_per_page' => 3, 'adn_random' => true ) );
+```
+
+In an **Etch** WP Query loop, add the argument `adn_random` with the value `true`. The loop's
+other arguments still decide which posts can come up (post type, category, tag, author...), and
+`posts_per_page` how many. Settings are under **Ads → Settings → Content sources → Random posts**
+(defaults: the newest 30, half-life 30 days, random order). The pick is made when the page is built,
+so a cached page keeps its pick until the cache refreshes. `[adn_slot source="adn/posts" count="3"]`
+shows the same kind of pick as a plain list of links (`post_type` and `category` args allowed).
 
 ## Optional features (off in 0.4.0)
 
