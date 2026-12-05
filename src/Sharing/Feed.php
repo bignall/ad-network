@@ -9,6 +9,7 @@
  *     "categories": [ { "slug": "hero", "name": "Hero" } ],
  *     "ads": [ {
  *       "uid": "example.com:42", "title": "...", "url": "https://...", "rating": 4,
+ *       "caps": [ { "limit": 3, "period": "day", "per": "ad" } ],
  *       "categories": [ "hero" ], "modified": "2026-12-01T09:00:00+00:00",
  *       "sizes": [ {
  *         "id": "3f9c1a2b",
@@ -33,6 +34,7 @@ declare(strict_types=1);
 namespace AdNetwork\Sharing;
 
 use AdNetwork\Ads;
+use AdNetwork\Caps;
 use AdNetwork\Sizes;
 
 final class Feed {
@@ -141,6 +143,7 @@ final class Feed {
 				'title'      => (string) get_the_title( $id ),
 				'url'        => Ads::clickUrl( $id ),
 				'rating'     => Ads::rating( $id ),
+				'caps'       => Caps::get( $id ),
 				'categories' => Ads::categories( $id ),
 				'modified'   => $post ? (string) get_post_modified_time( 'c', true, $post ) : '',
 				'sizes'      => $sizes,

@@ -19,6 +19,7 @@ declare(strict_types=1);
 namespace AdNetwork\Sharing;
 
 use AdNetwork\Ads;
+use AdNetwork\Caps;
 use AdNetwork\Settings;
 use AdNetwork\Sizes;
 
@@ -244,6 +245,7 @@ final class Importer {
 			Ads::setCreatives( $id, $creatives );
 			Ads::setMeta( $id, 'url', $ad['url'] );
 			Ads::setMeta( $id, 'rating', $ad['rating'] );
+			Caps::set( $id, $ad['caps'] );
 			update_post_meta( $id, self::META_UID, $ad['uid'] );
 			update_post_meta( $id, self::META_HASH, $hash );
 			if ( '' !== $connection ) {
@@ -275,13 +277,14 @@ final class Importer {
 	 * Sizes that are incomplete are left out.
 	 *
 	 * @param array<string, mixed> $raw Ad.
-	 * @return array{uid: string, url: string, rating: int, categories: list<string>, sizes: list<array{size: array{key: string, label: string, width: int, height: int, format: string}, type: string, third_party: bool, html: string, image: array{url: string, alt: string, name: string, data: string}}>}|null
+	 * @return array{uid: string, url: string, rating: int, caps: list<array{limit: int, period: string, per: string}>, categories: list<string>, sizes: list<array{size: array{key: string, label: string, width: int, height: int, format: string}, type: string, third_party: bool, html: string, image: array{url: string, alt: string, name: string, data: string}}>}|null
 	 */
 	public static function clean( array $raw ): ?array {
 		$ad   = array(
 			'uid'        => substr( (string) preg_replace( '/[^A-Za-z0-9.:\/_\-]/', '', (string) ( $raw['uid'] ?? '' ) ), 0, 200 ),
 			'url'        => (string) esc_url_raw( (string) ( $raw['url'] ?? '' ), array( 'http', 'https' ) ),
 			'rating'     => Ads::clampRating( (int) ( $raw['rating'] ?? Ads::DEFAULT_RATING ) ),
+			'caps'       => Caps::clean( is_array( $raw['caps'] ?? null ) ? $raw['caps'] : array() ),
 			'categories' => array_values( array_unique( array_filter( array_map( static fn ( $c ): string => sanitize_title( (string) $c ), (array) ( $raw['categories'] ?? array() ) ) ) ) ),
 			'sizes'      => array(),
 		);
