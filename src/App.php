@@ -31,6 +31,7 @@ final class App {
 		Serving\Frontend::init();
 		Serving\Shortcode::init();
 		Serving\Block::init();
+		Serving\QueryLoop::init();
 		Serving\Widget::init();
 
 		// Optional features: built, but off unless turned on (see Features).

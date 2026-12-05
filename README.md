@@ -15,7 +15,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 2.6 | Content sources: random, recency-weighted lists from other plugins | Done (0.5.0) |
 | 2.7 | Random posts in any post loop (`adn_random`) | Done (0.6.0) |
 | 2.8 | Named content sources made in the settings, per-loop settings | Done (0.7.0) |
-| 2.9 | Built-in looks, content sources in the Ad Spot block, developer guide | **Done (0.8.0)** |
+| 2.9 | Built-in looks, content sources in the Ad Spot block, developer guide | Done (0.8.0) |
+| 2.10 | Random pick on the Query Loop block | **Done (0.9.0)** |
 | 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
@@ -179,6 +180,14 @@ only, so a cached page keeps it.
   browser asks `/wp-json/adn/v1/serve` for a fresh pick; if that fails, the first pick stays.
 
 ### Random posts in a loop
+
+**Block editor:** select a **Query Loop** block and, in its settings, open **Random pick (Ad
+Network)**, turn on **Show a random pick** and choose a content source. The loop keeps its own
+design, filters and number of posts; the page links go, since a random pick has no pages. The
+editor preview still shows the newest posts. Loops set to use the page's own query (archives,
+search) aren't randomised.
+
+**Etch and code:**
 
 Add `adn_random` to any post query and it returns a random pick of the posts it would have
 found, newer ones more likely:
