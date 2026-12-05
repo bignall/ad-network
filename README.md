@@ -117,7 +117,10 @@ add_action( 'adn_register_sources', function () {
 echo adn_source_spot( 'acme/recent-posts', 6, $args );  // '' when ads are off
 ```
 
-or `[adn_slot source="acme/recent-posts" count="6"]`.
+or `[adn_slot source="acme/recent-posts" count="6"]`. To build the markup yourself, for example in
+a page builder's loop, get just the picked IDs (newest first) with
+`adn_source_pick( 'acme/recent-posts', 6, $args )` (0.5.1+). That pick happens on the server
+only, so a cached page keeps it.
 
 - **Settings:** Ads → Settings → Content sources has, per source, "pick from the newest N items"
   (or all of them) and a half-life in days: an item that many days old is half as likely to be

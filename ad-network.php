@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Ad Network
  * Description:       Run your own ads: image and HTML ads grouped into categories and rated 1–5 stars, shown at random (higher-rated ads more often) with a shortcode, block, widget or automatic placements. Page-cache safe.
- * Version:           0.5.0
+ * Version:           0.5.1
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            RB Creative Solutions
@@ -88,4 +88,30 @@ function adn_source_spot( $key, $count = 6, $args = array() ) {
 		return '';
 	}
 	return AdNetwork\Serving\Slot::forSource( (string) $key, (int) $count, (array) $args );
+}
+
+/**
+ * Pick items from a content source without markup: the IDs, newest first, chosen at random and
+ * weighted toward recent ones with the source's Content sources settings. Use it to feed your own
+ * loop (a WP_Query with post__in, say). Empty if the source isn't registered or has nothing.
+ *
+ *   $ids = adn_source_pick( 'acme/recent-posts', 6 );
+ *
+ * @since 0.5.1
+ * @param string               $key   Source key.
+ * @param int                  $count How many items to pick.
+ * @param array<string, mixed> $args  Args for the source, e.g. items to leave out.
+ * @return list<int|string>
+ */
+function adn_source_pick( $key, $count = 6, $args = array() ) {
+	// Unlike the spot functions this doesn't check adn_show_ads: it returns content, not ads, and
+	// may run before the main query (in pre_get_posts).
+	if ( ! class_exists( 'AdNetwork\\Sources\\Sources' ) || ! AdNetwork\App::ready() ) {
+		return array();
+	}
+	$key = AdNetwork\Sources\Sources::sanitizeKey( (string) $key );
+	if ( ! AdNetwork\Sources\Sources::exists( $key ) ) {
+		return array();
+	}
+	return AdNetwork\Sources\Sources::pick( $key, (int) $count, AdNetwork\Sources\Sources::cleanArgs( $key, (array) $args ) );
 }
