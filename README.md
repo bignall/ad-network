@@ -21,8 +21,9 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 2.12 | Sharing ads between sites: keys, ads feed, file export, import | Done (0.11.0) |
 | 2.13 | Connected sites: a synced copy of another site's ads, by category | Done (0.12.0) |
 | 2.14 | Ads in several sizes, each an image or HTML; several versions of one size | Done (0.13.0, 0.13.1) |
-| 3.1 | Frequency caps per visitor: for the whole ad, each size or each version | **Done (0.14.0)** |
-| 3 | Popup and sticky placements, scheduling, targeting, per-post opt-out | Planned |
+| 3.1 | Frequency caps per visitor: for the whole ad, each size or each version | Done (0.14.0) |
+| 3.2 | Scheduling: start and end, days of the week, hours of the day | **Done (0.15.0)** |
+| 3 | Popup and sticky placements, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
@@ -53,6 +54,13 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
   in seconds; the server leaves out versions and ads that are used up. Nothing about visitors is
   stored on the server and it works behind page caches; clearing browser data resets the counts.
   Rules are stored in `_adn_caps` (see `src/Caps.php`) and travel with shared and synced ads.
+- **Schedule.** Under **Schedule** in the ad editor, a published ad can be given a start and end
+  date and time, the days of the week it runs, and the hours it runs each day (a later "from" than
+  "to" runs past midnight and belongs to the day it starts). Everything is optional and in the
+  site's time zone. It's checked each time ads are picked, so ads start and stop on time behind
+  page caches. The Ads list shows "Starts …", "Scheduled" or "Ended", and Todo Hub flags a
+  published ad whose schedule has ended. Stored in `_adn_schedule` (see `src/Schedule.php`); it
+  travels with shared and synced ads.
 - **Sizes.** Standard IAB units (leaderboard 728×90, medium rectangle 300×250, half page 300×600,
   ...), plus **custom sizes** the admin adds under **Ads → Settings → Sizes** (name, width,
   height and type). The admin chooses which sizes the site uses; a new custom size starts on. Use a
