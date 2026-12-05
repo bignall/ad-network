@@ -25,6 +25,7 @@ final class App {
 		Ads::init();
 		Settings::init();
 		Rest::init();
+		Sources\Sources::init();
 		Serving\Frontend::init();
 		Serving\Shortcode::init();
 		Serving\Block::init();

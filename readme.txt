@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.4.1
+Stable tag: 0.5.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,8 +18,14 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * A spot shows ads of any size from its category, or only one size with the space reserved so the page doesn't move.
 * Automatic header, footer, in-content and sidebar placements, with a separate size for phones.
 * Random rotation that works with page caches; the same ad never shows twice on a page.
+* Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.5.0 =
+* Content sources: a plugin can register a list of its own items (for example Pulse Question's recent answers and past questions), and Ad Network shows a random pick from it on each page view, with newer items more likely. Nothing is saved as an ad.
+* New Content sources tab under Ads → Settings (shown when a plugin has registered a source): pick from the newest N items or from all of them, and set how strongly newer items are favoured.
+* Show a source with [adn_slot source="..." count="6"] or adn_source_spot(). The list is in the page for search engines and visitors without JavaScript, and is picked again in the browser when the page came from a cache.
 
 = 0.4.1 =
 * Support box on Ads → Settings, with optional free registration shared with the other RB Creative Solutions plugins.

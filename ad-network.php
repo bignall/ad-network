@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Ad Network
  * Description:       Run your own ads: image and HTML ads grouped into categories and rated 1–5 stars, shown at random (higher-rated ads more often) with a shortcode, block, widget or automatic placements. Page-cache safe.
- * Version:           0.4.1
+ * Version:           0.5.0
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            RB Creative Solutions
@@ -60,4 +60,32 @@ function adn_slot( $placement ) {
 	if ( class_exists( 'AdNetwork\\Serving\\Slot' ) && AdNetwork\App::ready() ) {
 		echo AdNetwork\Serving\Slot::fromArgs( is_array( $placement ) ? $placement : array( 'placement' => (string) $placement ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
+}
+
+/**
+ * Register a content source: a list generated on each page view and picked at random, weighted
+ * toward recent items. Call it on the `adn_register_sources` action. See AdNetwork\Sources\Sources.
+ *
+ * @param string               $key  Source key, e.g. "acme/recent-posts".
+ * @param array<string, mixed> $args label, items, render, and optionally description, args, defaults.
+ */
+function adn_register_source( $key, $args ) {
+	return class_exists( 'AdNetwork\\Sources\\Sources' ) && AdNetwork\Sources\Sources::register( (string) $key, (array) $args );
+}
+
+/**
+ * Markup for a content source's spot, or '' if the source isn't registered (so the caller can
+ * fall back to its own list).
+ *
+ *   echo adn_source_spot( 'acme/recent-posts', 6 );
+ *
+ * @param string               $key   Source key.
+ * @param int                  $count How many items to show.
+ * @param array<string, mixed> $args  Args for the source, e.g. items to leave out.
+ */
+function adn_source_spot( $key, $count = 6, $args = array() ) {
+	if ( ! class_exists( 'AdNetwork\\Serving\\Slot' ) || ! AdNetwork\App::ready() || ! AdNetwork\Serving\Frontend::active() ) {
+		return '';
+	}
+	return AdNetwork\Serving\Slot::forSource( (string) $key, (int) $count, (array) $args );
 }

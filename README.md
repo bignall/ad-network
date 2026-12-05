@@ -11,7 +11,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 1 | Sizes, placements, ads (image/HTML), cache-safe JS rotation, event logging | Done (0.1.0) |
 | 2 | Daily rollups, pruning, stats pages, CSV export | Done (0.2.0), off by default since 0.4.0 |
 | — | To-do Hub integration | Done (0.3.0), off by default since 0.4.0 |
-| 2.5 | Ad categories, 1–5 star ratings, Ad Spot block, custom sizes and placements, simplified first release | **Done (0.4.0)** |
+| 2.5 | Ad categories, 1–5 star ratings, Ad Spot block, custom sizes and placements, simplified first release | Done (0.4.0) |
+| 2.6 | Content sources: random, recency-weighted lists from other plugins | **Done (0.5.0)** |
 | 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
@@ -95,6 +96,38 @@ be filled with `window.adnLoad()`.
 through to the front end when a page has one, but shows it only as a placeholder in its own
 editor. A native Etch element will follow once Etch offers plugins a way to add one.
 
+## Content sources
+
+A content source is a list another plugin builds on each page view, such as Pulse Question's
+recent answers and past questions. Ad Network picks items from it at random, weighted toward
+recent ones, and shows them in a spot. Nothing is stored as an ad, and no ad label or tracking is
+added.
+
+```php
+add_action( 'adn_register_sources', function () {
+	adn_register_source( 'acme/recent-posts', array(
+		'label'    => 'Recent posts (Acme)',
+		'items'    => fn ( int $pool, array $args ): array => ..., // Newest first: list of array( 'id' => 12, 'time' => 1765000000 ). $pool 0 = all.
+		'render'   => fn ( array $ids, array $args ): string => ..., // The whole list for the picked IDs, newest first.
+		'args'     => fn ( array $raw ): array => ...,               // Optional: clean the args a page passes.
+		'defaults' => array( 'pool' => 50, 'half_life' => 7 ),       // Optional.
+	) );
+} );
+
+echo adn_source_spot( 'acme/recent-posts', 6, $args );  // '' when ads are off
+```
+
+or `[adn_slot source="acme/recent-posts" count="6"]`.
+
+- **Settings:** Ads → Settings → Content sources has, per source, "pick from the newest N items"
+  (or all of them) and a half-life in days: an item that many days old is half as likely to be
+  picked as a new one. 0 gives every item the same chance.
+- **Picking:** weighted sampling without repeats (Efraimidis–Spirakis); the picked items are shown
+  newest first.
+- **Caches:** the server puts its pick in the page (good for search engines and visitors without
+  JavaScript). If the page is more than a minute old when it loads (it came from a cache), the
+  browser asks `/wp-json/adn/v1/serve` for a fresh pick; if that fails, the first pick stays.
+
 ## Optional features (off in 0.4.0)
 
 The first release is deliberately simple. Tracking and stats, the To-do Hub integration and
@@ -149,6 +182,7 @@ GitHub release with it attached. Notes come from `release-notes/<tag>.md`.
 
 | Hook | Type | Purpose |
 | --- | --- | --- |
+| `adn_register_sources` | action | Register content sources with `adn_register_source()` |
 | `adn_features` | filter | Turn on optional features (must-use plugin) |
 | `adn_sizes` | filter | Add or change sizes |
 | `adn_placements` | filter | Add placements |
