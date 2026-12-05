@@ -26,5 +26,7 @@ final class CleanupTask extends AbstractTask {
 		Ads::flushCache();
 		delete_option( Rollup::FROM_OPTION );
 		delete_post_meta_by_key( '_adn_hide_ads' );
+		delete_option( \AdNetwork\Sharing\Keys::OPTION );
+		delete_post_meta_by_key( \AdNetwork\Sharing\Importer::META_IMAGE );
 	}
 }

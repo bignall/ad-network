@@ -17,7 +17,9 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 2.8 | Named content sources made in the settings, per-loop settings | Done (0.7.0) |
 | 2.9 | Built-in looks, content sources in the Ad Spot block, developer guide | Done (0.8.0) |
 | 2.10 | Random pick on the Query Loop block | Done (0.9.0) |
-| 2.11 | Ads mixed into content source lists | **Done (0.10.0)** |
+| 2.11 | Ads mixed into content source lists | Done (0.10.0) |
+| 2.12 | Sharing ads between sites: keys, ads feed, file export, import | **Done (0.11.0)** |
+| 2.13 | Connected sites: a synced copy of another site's ads, by category | Next (0.12.0) |
 | 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
@@ -218,6 +220,49 @@ other arguments still decide which posts can come up (post type, category, tag, 
 so a cached page keeps its pick until the cache refreshes. `[adn_slot source="adn/posts" count="3"]`
 shows the same kind of pick as a plain list of links (`post_type` and `category` args allowed).
 
+## Sharing ads between sites
+
+**Ads → Share & import** (administrators).
+
+- **Share.** Make a key for each site you share with (it's shown once; only a hash is kept) and
+  give that site your address and the key. **Revoke** stops one site without touching the others;
+  the table shows when each key was last used. **Download ads file** saves every ready, published
+  ad, with its image files inside, as JSON.
+- **Import.** From an ads file, or from another site's address and key. Image files are copied
+  into the media library (reused if already copied), missing categories are made by slug, and a
+  size this site doesn't have is matched by width and height or added as a custom size, then
+  turned on. New ads are published, or saved as drafts to look over first. Each imported ad
+  remembers where it came from (`_adn_import_uid`), so importing again updates it instead of adding
+  a copy; edits made here to an imported ad are overwritten by the next import.
+- **HTML ads with scripts** come in as written only if this site allows third-party ad code and
+  you can post unfiltered HTML. Otherwise their code is cleaned, and the import says so.
+- **Links.** Clicks go where they go on the sharing site (cloaked links included). Tracking data
+  isn't shared.
+
+The feed is `GET /wp-json/adn/v1/feed` (or `/?rest_route=/adn/v1/feed`) with the key in an
+`X-ADN-Key` header or `Authorization: Bearer <key>`; without a valid key it answers 401. The
+format:
+
+```json
+{
+  "format": "ad-network/ads", "version": 1,
+  "site": { "name": "Example", "url": "https://example.com/" }, "generated": "2026-12-05T10:00:00+00:00",
+  "categories": [ { "slug": "hero", "name": "Hero" } ],
+  "ads": [ {
+    "uid": "example.com:42", "title": "Spring sale", "type": "image",
+    "size": { "key": "medium_rectangle", "label": "Medium Rectangle", "width": 300, "height": 250, "format": "rectangle" },
+    "image": { "url": "https://example.com/wp-content/uploads/sale.png", "alt": "", "name": "sale.png" },
+    "url": "https://shop.example/sale", "rating": 4, "categories": [ "hero" ],
+    "third_party": false, "modified": "2026-12-01T09:00:00+00:00"
+  } ]
+}
+```
+
+HTML ads carry `html` in place of `image`; the ads file adds `image.data` (base64, images up to 5 MB).
+Requests to another site go through `wp_safe_remote_get`, which refuses private network addresses;
+on a `local` or `development` site (or with the `adn_share_allow_local` filter) they're allowed, so
+two local test sites can share.
+
 ## Optional features (off in 0.4.0)
 
 The first release is deliberately simple. Tracking and stats, the To-do Hub integration and
@@ -279,4 +324,5 @@ GitHub release with it attached. Notes come from `release-notes/<tag>.md`.
 | `adn_show_ads` | filter | Turn ads off for a request |
 | `adn_should_track` | filter | Skip tracking for a request (tracking feature) |
 | `adn_ad_html` | filter | Change an ad's markup before it is served |
+| `adn_share_allow_local` | filter | Allow importing from addresses on private networks (on for local/development sites) |
 | `adn_event_recorded` | action | A new view or click was recorded (`$ad_id, $event, $serve_id`) |

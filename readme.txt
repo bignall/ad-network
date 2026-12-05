@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.10.0
+Stable tag: 0.11.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,9 +19,14 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Automatic header, footer, in-content and sidebar placements, with a separate size for phones.
 * Random rotation that works with page caches; the same ad never shows twice on a page.
 * Random posts in any post loop: turn on Random pick in a Query Loop block, or add adn_random = true to an Etch WP Query loop (or any WP_Query) and it shows a random pick of its posts, newer ones more likely.
+* Share ads between your sites: download an ads file, or let another site import them straight from this one with a key you can revoke.
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.11.0 =
+* Ads → Share & import. Share this site's ads with another site: make a key for each site (revoke it any time), or download an ads file with the images included.
+* Import ads from an ads file, or straight from another site with its address and key. Images are copied into the media library, missing categories and sizes are added, and importing again updates the ads instead of adding copies.
 
 = 0.10.0 =
 * Mix ads into content source lists: an ad after every N items, from an ad category and size you choose. Set it for each source under Ads → Settings → Content sources; a shortcode (ads_every, ads_category, ads_size) or the Ad Spot block can use its own settings or turn the ads off. Works with Pulse Question's lists too.
