@@ -94,6 +94,51 @@
 						__nextHasNoMarginBottom: true,
 						__next40pxDefaultSize: true,
 					} )
+				),
+				el(
+					PanelBody,
+					{ title: __( 'Ads in the list', 'ad-network' ), initialOpen: 'source' !== ( a.ads || 'source' ) },
+					el( SelectControl, {
+						label: __( 'Mix in ads', 'ad-network' ),
+						value: a.ads || 'source',
+						options: [
+							{ value: 'source', label: __( 'As set for the source', 'ad-network' ) },
+							{ value: 'off', label: __( 'No ads in this list', 'ad-network' ) },
+							{ value: 'custom', label: __( 'Choose here', 'ad-network' ) },
+						],
+						onChange: function ( v ) { set( { ads: v } ); },
+						help: __( 'The source\'s setting is under Ads → Settings → Content sources.', 'ad-network' ),
+						__nextHasNoMarginBottom: true,
+						__next40pxDefaultSize: true,
+					} ),
+					'custom' !== a.ads ? null : el( RangeControl, {
+						label: __( 'One ad after every … items', 'ad-network' ),
+						value: a.adsEvery || 4,
+						min: 1,
+						max: 20,
+						onChange: function ( v ) { set( { adsEvery: v || 4 } ); },
+						__nextHasNoMarginBottom: true,
+						__next40pxDefaultSize: true,
+					} ),
+					'custom' !== a.ads ? null : el( SelectControl, {
+						label: __( 'Ad category', 'ad-network' ),
+						value: a.adsCategory,
+						options: [ { value: '', label: __( 'All ads (choose a size)', 'ad-network' ) } ].concat( cfg.categories ),
+						onChange: function ( v ) { set( { adsCategory: v } ); },
+						__nextHasNoMarginBottom: true,
+						__next40pxDefaultSize: true,
+					} ),
+					'custom' !== a.ads ? null : el( SelectControl, {
+						label: __( 'Ad size', 'ad-network' ),
+						value: a.adsSize,
+						options: [ { value: '', label: __( 'Any size (needs a category)', 'ad-network' ) } ].concat( cfg.sizes ),
+						onChange: function ( v ) { set( { adsSize: v } ); },
+						__nextHasNoMarginBottom: true,
+						__next40pxDefaultSize: true,
+					} ),
+					'custom' === a.ads && ! a.adsCategory && ! a.adsSize
+						? el( Notice, { status: 'warning', isDismissible: false }, __( 'Choose a category or a size, or no ads can be shown.', 'ad-network' ) )
+						: null
 				)
 			),
 			el( 'span', { className: 'adn-block-placeholder__title' }, __( 'Content source', 'ad-network' ) ),

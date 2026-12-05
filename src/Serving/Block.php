@@ -119,7 +119,16 @@ final class Block {
 		}
 		if ( 'source' === ( $attributes['show'] ?? 'ads' ) ) {
 			$source = (string) ( $attributes['source'] ?? '' );
-			$slot   = '' !== $source ? Slot::forSource( $source, (int) ( $attributes['count'] ?? 3 ), array( 'look' => (string) ( $attributes['look'] ?? Looks::LINKS ) ) ) : '';
+			$args   = array( 'look' => (string) ( $attributes['look'] ?? Looks::LINKS ) );
+			$ads    = (string) ( $attributes['ads'] ?? 'source' );
+			if ( 'off' === $ads ) {
+				$args['ads_every'] = 0;
+			} elseif ( 'custom' === $ads ) {
+				$args['ads_every']    = (int) ( $attributes['adsEvery'] ?? 4 );
+				$args['ads_category'] = (string) ( $attributes['adsCategory'] ?? '' );
+				$args['ads_size']     = (string) ( $attributes['adsSize'] ?? '' );
+			}
+			$slot = '' !== $source ? Slot::forSource( $source, (int) ( $attributes['count'] ?? 3 ), $args ) : '';
 			return '' !== $slot ? sprintf( '<div %s>%s</div>', get_block_wrapper_attributes(), $slot ) : '';
 		}
 		$placement = sanitize_key( (string) ( $attributes['placement'] ?? '' ) );

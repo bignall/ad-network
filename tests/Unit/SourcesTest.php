@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AdNetwork\Tests\Unit;
 
+use AdNetwork\Sources\ListAds;
 use AdNetwork\Sources\Sources;
 use AdNetwork\Sources\WeightedSample;
 
@@ -81,16 +82,16 @@ final class SourcesTest extends TestCase {
 	public function test_settings_are_cleaned_and_unregistered_sources_kept(): void {
 		$out = Sources::sanitizeSettings(
 			array(
-				'pulse-question/recent-answers' => array( 'pool' => '30', 'half_life' => '3.5', 'order' => 'newest' ),
-				'pulse-question/past-questions' => array( 'pool' => '30', 'all' => '1', 'half_life' => '-2' ),
+				'pulse-question/recent-answers' => array( 'pool' => '30', 'half_life' => '3.5', 'order' => 'newest', 'ads_every' => '4', 'ads_category' => 'In-List', 'ads_size' => 'medium_rectangle' ),
+				'pulse-question/past-questions' => array( 'pool' => '30', 'all' => '1', 'half_life' => '-2', 'ads_every' => '999' ),
 				'Bad Key!<x>'                   => array( 'pool' => '99999', 'half_life' => '1', 'order' => 'sideways' ),
 			),
 			array( 'other/source' => array( 'pool' => 10, 'half_life' => 2 ) )
 		);
-		$this->assertSame( array( 'pool' => 10, 'half_life' => 2.0, 'order' => 'random' ), $out['other/source'] );
-		$this->assertSame( array( 'pool' => 30, 'half_life' => 3.5, 'order' => 'newest' ), $out['pulse-question/recent-answers'] );
-		$this->assertSame( array( 'pool' => 0, 'half_life' => 0.0, 'order' => 'random' ), $out['pulse-question/past-questions'] );
-		$this->assertSame( array( 'pool' => Sources::MAX_POOL, 'half_life' => 1.0, 'order' => 'random' ), $out['badkeyx'] );
+		$this->assertSame( array( 'pool' => 10, 'half_life' => 2.0, 'order' => 'random', 'ads_every' => 0, 'ads_category' => '', 'ads_size' => '' ), $out['other/source'] );
+		$this->assertSame( array( 'pool' => 30, 'half_life' => 3.5, 'order' => 'newest', 'ads_every' => 4, 'ads_category' => 'in-list', 'ads_size' => 'medium_rectangle' ), $out['pulse-question/recent-answers'] );
+		$this->assertSame( array( 'pool' => 0, 'half_life' => 0.0, 'order' => 'random', 'ads_every' => ListAds::MAX_EVERY, 'ads_category' => '', 'ads_size' => '' ), $out['pulse-question/past-questions'] );
+		$this->assertSame( array( 'pool' => Sources::MAX_POOL, 'half_life' => 1.0, 'order' => 'random', 'ads_every' => 0, 'ads_category' => '', 'ads_size' => '' ), $out['badkeyx'] );
 	}
 
 	public function test_random_order_mixes_ages(): void {
@@ -131,5 +132,23 @@ final class SourcesTest extends TestCase {
 		foreach ( array( false, 0, '0', '', 'false', 'no', null ) as $no ) {
 			$this->assertFalse( \AdNetwork\Sources\RandomPosts::wanted( $no ), var_export( $no, true ) );
 		}
+	}
+
+	public function test_ads_go_after_every_nth_item_of_the_first_list(): void {
+		$ad    = static fn (): string => '<li>AD</li>';
+		$cards = '<ul class="cards">' . implode( '', array_map( static fn ( $i ) => "<li>Q$i<ul class=\"cats\"><li>a</li><li>b</li></ul></li>", range( 1, 5 ) ) ) . '</ul><ul><li>later</li><li>list</li></ul>';
+		$out   = ListAds::insertAt( $cards, 2, $ad );
+		$this->assertSame( 2, substr_count( $out, '<li>AD</li>' ), 'After items 2 and 4 of five; nested and later lists ignored.' );
+		$this->assertStringContainsString( '</ul></li><li>AD</li><li>Q3', $out );
+		$this->assertSame( '<ol><li>a</li><li>b</li></ol>', ListAds::insertAt( '<ol><li>a</li><li>b</li></ol>', 2, $ad ), 'Never after the last item.' );
+		$this->assertSame( '<p>x</p>', ListAds::insertAt( '<p>x</p>', 1, $ad ) );
+		$this->assertSame( array(), ListAds::positions( '<ol><li>a</li><li>b</li></ol>', 0 ) );
+	}
+
+	public function test_a_spots_ad_settings_replace_the_sources(): void {
+		Sources::register( 'acme/list', array( 'items' => static fn (): array => array(), 'render' => static fn (): string => '' ) );
+		$this->assertTrue( ListAds::overrides( Sources::cleanArgs( 'acme/list', array( 'ads_every' => '0' ) ) ), 'ads_every 0 turns ads off for the spot.' );
+		$this->assertSame( array( 'ads_every' => 3, 'ads_category' => 'hero', 'ads_size' => '' ), Sources::cleanArgs( 'acme/list', array( 'ads_every' => '3', 'ads_category' => 'Hero' ) ) );
+		$this->assertSame( array(), Sources::cleanArgs( 'acme/list', array( 'unrelated' => 1 ) ) );
 	}
 }

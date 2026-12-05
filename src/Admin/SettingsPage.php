@@ -18,6 +18,7 @@ use AdNetwork\Settings;
 use AdNetwork\Serving\Selector;
 use AdNetwork\Sizes;
 use AdNetwork\Sources\CustomSources;
+use AdNetwork\Sources\ListAds;
 use AdNetwork\Sources\RandomPosts;
 use AdNetwork\Sources\Sources;
 use AdNetwork\Vendor\Bignall\WPFoundation\Plugin;
@@ -426,6 +427,25 @@ final class SettingsPage {
 							<option value="<?php echo esc_attr( Sources::ORDER_NEWEST ); ?>" <?php selected( Sources::ORDER_NEWEST, $config['order'] ); ?>><?php esc_html_e( 'newest first', 'ad-network' ); ?></option>
 						</select>
 					</p>
+					<p>
+						<label for="<?php echo esc_attr( $id ); ?>-ads"><?php esc_html_e( 'Mix in ads: one after every', 'ad-network' ); ?></label>
+						<input type="number" class="small-text" min="0" max="<?php echo esc_attr( (string) ListAds::MAX_EVERY ); ?>" id="<?php echo esc_attr( $id ); ?>-ads" name="<?php echo esc_attr( $store->field( 'sources', $key, 'ads_every' ) ); ?>" value="<?php echo esc_attr( (string) $config['ads_every'] ); ?>">
+						<?php esc_html_e( 'items, from', 'ad-network' ); ?>
+						<select name="<?php echo esc_attr( $store->field( 'sources', $key, 'ads_category' ) ); ?>" aria-label="<?php esc_attr_e( 'Ad category', 'ad-network' ); ?>">
+							<option value=""><?php esc_html_e( 'all ads', 'ad-network' ); ?></option>
+							<?php foreach ( Ads::categoryChoices() as $slug => $name ) : ?>
+								<option value="<?php echo esc_attr( (string) $slug ); ?>" <?php selected( $config['ads_category'], (string) $slug ); ?>><?php echo esc_html( $name ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<?php esc_html_e( 'in', 'ad-network' ); ?>
+						<select name="<?php echo esc_attr( $store->field( 'sources', $key, 'ads_size' ) ); ?>" aria-label="<?php esc_attr_e( 'Ad size', 'ad-network' ); ?>">
+							<option value=""><?php esc_html_e( 'any size (needs a category)', 'ad-network' ); ?></option>
+							<?php foreach ( array_keys( Sizes::enabled() ) as $size ) : ?>
+								<option value="<?php echo esc_attr( (string) $size ); ?>" <?php selected( $config['ads_size'], (string) $size ); ?>><?php echo esc_html( Sizes::label( (string) $size ) ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</p>
+					<p class="description"><?php esc_html_e( '0 for no ads. The ads go between the items, never after the last one. A shortcode or Ad Spot block can set its own (ads_every, ads_category, ads_size).', 'ad-network' ); ?></p>
 					<?php
 				}
 			);

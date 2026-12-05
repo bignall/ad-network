@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.9.0
+Stable tag: 0.10.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,6 +22,10 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.10.0 =
+* Mix ads into content source lists: an ad after every N items, from an ad category and size you choose. Set it for each source under Ads → Settings → Content sources; a shortcode (ads_every, ads_category, ads_size) or the Ad Spot block can use its own settings or turn the ads off. Works with Pulse Question's lists too.
+* The same ad is no longer repeated on a page when spots are filled in more than one go.
 
 = 0.9.0 =
 * Random pick for the block editor's Query Loop block: turn on "Show a random pick" in the block settings and choose a content source. The loop shows a random pick of the posts it finds, newer ones more likely, in your own design. No arguments to type.

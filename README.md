@@ -16,7 +16,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 2.7 | Random posts in any post loop (`adn_random`) | Done (0.6.0) |
 | 2.8 | Named content sources made in the settings, per-loop settings | Done (0.7.0) |
 | 2.9 | Built-in looks, content sources in the Ad Spot block, developer guide | Done (0.8.0) |
-| 2.10 | Random pick on the Query Loop block | **Done (0.9.0)** |
+| 2.10 | Random pick on the Query Loop block | Done (0.9.0) |
+| 2.11 | Ads mixed into content source lists | **Done (0.10.0)** |
 | 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
@@ -137,6 +138,20 @@ falls back to it too. A loop can change the settings for itself:
 | `adn_pool` | how many of the newest to pick from (`0` = all) |
 | `adn_half_life` | days for the chance to halve (`0` = all equal) |
 | `adn_order` | `random` or `newest` |
+
+### Ads in the lists
+
+Each source can mix in ads: under **How each source picks**, set *Mix in ads: one after every N
+items, from [category] in [size]* (0 = no ads). The ad goes into the list as an item of its own
+(`<li class="adn-list-ad">`), never after the last item, and is filled in the browser like any
+other spot, so cached pages still rotate ads, and an ad already on the page isn't repeated. It
+works on any source's list, including Pulse Question's: Ad Network adds it to the first `<ul>`
+or `<ol>` of the list's HTML.
+
+A spot can set its own: `[adn_slot source="home-posts" ads_every="4" ads_category="in-list"
+ads_size="medium_rectangle"]`, or `ads_every="0"` for none. In the **Ad Spot** block, *Ads in the
+list* offers *As set for the source*, *No ads in this list* or *Choose here*. Loops (Etch, Query
+Loop) don't get list ads.
 
 ### From a plugin (code)
 
