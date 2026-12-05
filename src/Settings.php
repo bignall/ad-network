@@ -36,6 +36,7 @@ final class Settings {
 			'custom_sizes'      => array(),
 			'placements'        => array(),
 			'custom_placements' => array(),
+			'custom_sources'    => array(),
 			'sources'           => array(),
 			'allow_scripts'     => 0,
 			'label'             => 'Advertisement',
@@ -132,7 +133,15 @@ final class Settings {
 			$out['placements'][ $key ] = $config;
 		}
 
-		$out['sources'] = Sources\Sources::sanitizeSettings( $input['sources'] ?? array(), (array) $current->get( 'sources' ) );
+		$out['custom_sources'] = Sources\CustomSources::sanitize( $input['custom_sources'] ?? array() );
+		$out['sources']        = Sources\Sources::sanitizeSettings( $input['sources'] ?? array(), (array) $current->get( 'sources' ) );
+		// Forget the settings of sources made here and since removed (theirs are the keys without a "/").
+		$mine = array_flip( array_column( $out['custom_sources'], 'key' ) );
+		foreach ( array_keys( $out['sources'] ) as $key ) {
+			if ( ! str_contains( (string) $key, '/' ) && ! isset( $mine[ $key ] ) ) {
+				unset( $out['sources'][ $key ] );
+			}
+		}
 
 		$out['content_types'] = array_values( array_filter( array_map( 'sanitize_key', (array) ( $input['content_types'] ?? array() ) ), 'post_type_exists' ) );
 		$out['label']         = sanitize_text_field( (string) ( $input['label'] ?? '' ) );

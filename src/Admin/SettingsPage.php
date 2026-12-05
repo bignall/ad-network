@@ -17,6 +17,8 @@ use AdNetwork\Placements;
 use AdNetwork\Settings;
 use AdNetwork\Serving\Selector;
 use AdNetwork\Sizes;
+use AdNetwork\Sources\CustomSources;
+use AdNetwork\Sources\RandomPosts;
 use AdNetwork\Sources\Sources;
 use AdNetwork\Vendor\Bignall\WPFoundation\Plugin;
 use AdNetwork\Vendor\Bignall\WPFoundation\Settings\Fields;
@@ -53,9 +55,7 @@ final class SettingsPage {
 			$page->tab( 'adn-todo', __( 'To-do list', 'ad-network' ), array( self::class, 'todoTab' ) );
 		}
 
-		if ( Sources::all() ) {
-			$page->tab( 'adn-sources', __( 'Content sources', 'ad-network' ), array( self::class, 'sourcesTab' ) );
-		}
+		$page->tab( 'adn-sources', __( 'Content sources', 'ad-network' ), array( self::class, 'sourcesTab' ) );
 
 		return $page->tab( 'adn-help', __( 'Placing ads', 'ad-network' ), array( self::class, 'helpTab' ) );
 	}
@@ -381,8 +381,19 @@ final class SettingsPage {
 
 	public static function sourcesTab( Fields $f ): void {
 		$f->heading(
-			__( 'Content sources', 'ad-network' ),
-			__( 'Lists other plugins make on each page view, such as recent answers. Each time a page is shown, items are picked at random from the most recent ones, with newer items more likely.', 'ad-network' )
+			__( 'Your content sources', 'ad-network' ),
+			sprintf(
+				/* translators: 1: example loop argument, 2: example shortcode. */
+				__( 'A content source shows a random pick of your posts or comments on each page view, with newer ones more likely. Make one here, save, and set how it picks below. Use it in an Etch WP Query loop (or any post query) with the argument %1$s, or as a list with %2$s.', 'ad-network' ),
+				'adn_random = name',
+				'[adn_slot source="name" count="3"]'
+			)
+		);
+		$f->rows( array( self::class, 'customSourceRows' ) );
+
+		$f->heading(
+			__( 'How each source picks', 'ad-network' ),
+			__( 'Each time a page is shown, items are picked at random from the most recent ones, with newer items more likely. Sources from other plugins, such as recent answers, are here too. A loop can change these for itself with adn_pool, adn_half_life and adn_order (random or newest).', 'ad-network' )
 		);
 		foreach ( Sources::all() as $key => $source ) {
 			$f->html(
@@ -419,6 +430,108 @@ final class SettingsPage {
 				}
 			);
 		}
+	}
+
+	/**
+	 * The editor for sources made here: one row per source plus a blank row to add one.
+	 */
+	public static function customSourceRows( Store $s ): void {
+		$rows       = CustomSources::all();
+		$rows[]     = array(
+			'key'       => '',
+			'label'     => '',
+			'kind'      => CustomSources::KIND_POSTS,
+			'post_type' => 'post',
+			'taxonomy'  => '',
+			'terms'     => array(),
+			'date'      => CustomSources::DATE_PUBLISHED,
+			'meta_key'  => '', // phpcs:ignore WordPress.DB.SlowDBQuery
+		);
+		$types      = array_filter( get_post_types( array( 'public' => true ), 'objects' ), static fn ( $t ): bool => 'attachment' !== $t->name );
+		$taxonomies = get_taxonomies( array( 'public' => true ), 'objects' );
+		?>
+		<tr>
+			<td colspan="2" class="adn-placements-cell">
+				<table class="widefat adn-repeater adn-sources" data-adn-repeater>
+					<thead>
+						<tr>
+							<th><?php esc_html_e( 'Name', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Pick from', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Only in', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Newest by', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Use it', 'ad-network' ); ?></th>
+							<th><?php esc_html_e( 'Remove', 'ad-network' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<?php foreach ( $rows as $i => $row ) : ?>
+							<?php
+							$new  = '' === $row['key'];
+							$name = static fn ( string $field ): string => $s->field( 'custom_sources', (string) $i, $field );
+							?>
+							<tr<?php echo $new ? ' data-adn-template' : ''; ?>>
+								<td>
+									<input type="hidden" name="<?php echo esc_attr( $name( 'key' ) ); ?>" value="<?php echo esc_attr( $row['key'] ); ?>">
+									<input type="text" class="regular-text" name="<?php echo esc_attr( $name( 'label' ) ); ?>" value="<?php echo esc_attr( $row['label'] ); ?>" placeholder="<?php echo esc_attr( $new ? __( 'e.g. Home posts', 'ad-network' ) : '' ); ?>" aria-label="<?php esc_attr_e( 'Name', 'ad-network' ); ?>">
+								</td>
+								<td>
+									<select name="<?php echo esc_attr( $name( 'kind' ) ); ?>" data-adn-toggle="kind" aria-label="<?php esc_attr_e( 'Posts or comments', 'ad-network' ); ?>">
+										<?php foreach ( CustomSources::kinds() as $value => $text ) : ?>
+											<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $row['kind'], $value ); ?>><?php echo esc_html( $text ); ?></option>
+										<?php endforeach; ?>
+									</select>
+									<span data-adn-when="kind=comments"><?php esc_html_e( 'on', 'ad-network' ); ?></span>
+									<select name="<?php echo esc_attr( $name( 'post_type' ) ); ?>" aria-label="<?php esc_attr_e( 'Post type', 'ad-network' ); ?>">
+										<?php foreach ( $types as $type ) : ?>
+											<option value="<?php echo esc_attr( $type->name ); ?>" <?php selected( $row['post_type'], $type->name ); ?>><?php echo esc_html( $type->labels->name ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</td>
+								<td>
+									<span data-adn-when="kind=posts">
+										<select name="<?php echo esc_attr( $name( 'taxonomy' ) ); ?>" aria-label="<?php esc_attr_e( 'Taxonomy', 'ad-network' ); ?>">
+											<option value=""><?php esc_html_e( 'Anywhere', 'ad-network' ); ?></option>
+											<?php foreach ( $taxonomies as $taxonomy ) : ?>
+												<option value="<?php echo esc_attr( $taxonomy->name ); ?>" <?php selected( $row['taxonomy'], $taxonomy->name ); ?>><?php echo esc_html( $taxonomy->labels->name ); ?></option>
+											<?php endforeach; ?>
+										</select>
+										<input type="text" class="regular-text code" name="<?php echo esc_attr( $name( 'terms' ) ); ?>" value="<?php echo esc_attr( implode( ', ', $row['terms'] ) ); ?>" placeholder="<?php esc_attr_e( 'slugs, comma-separated', 'ad-network' ); ?>" aria-label="<?php esc_attr_e( 'Terms (slugs, comma-separated)', 'ad-network' ); ?>">
+									</span>
+								</td>
+								<td>
+									<span data-adn-when="kind=posts">
+										<select name="<?php echo esc_attr( $name( 'date' ) ); ?>" data-adn-toggle="date" aria-label="<?php esc_attr_e( 'Newest by', 'ad-network' ); ?>">
+											<?php foreach ( CustomSources::dates() as $value => $text ) : ?>
+												<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $row['date'], $value ); ?>><?php echo esc_html( $text ); ?></option>
+											<?php endforeach; ?>
+										</select>
+										<input type="text" class="code" size="16" name="<?php echo esc_attr( $name( 'meta_key' ) ); ?>" value="<?php echo esc_attr( $row['meta_key'] ); ?>" placeholder="<?php esc_attr_e( 'field name', 'ad-network' ); ?>" aria-label="<?php esc_attr_e( 'Custom field name', 'ad-network' ); ?>" data-adn-when="date=meta">
+									</span>
+								</td>
+								<td>
+									<?php if ( $new ) : ?>
+										<span class="description"><?php esc_html_e( 'After saving', 'ad-network' ); ?></span>
+									<?php else : ?>
+										<?php if ( CustomSources::KIND_POSTS === $row['kind'] ) : ?>
+											<code><?php echo esc_html( RandomPosts::QUERY_VAR . ' = ' . $row['key'] ); ?></code><br>
+										<?php endif; ?>
+										<code><?php echo esc_html( sprintf( '[adn_slot source="%s" count="3"]', $row['key'] ) ); ?></code>
+									<?php endif; ?>
+								</td>
+								<td>
+									<?php if ( ! $new ) : ?>
+										<input type="checkbox" name="<?php echo esc_attr( $name( 'remove' ) ); ?>" value="1" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: source name */ __( 'Remove %s', 'ad-network' ), $row['label'] ) ); ?>">
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+				<p><button type="button" class="button" data-adn-add-row><?php esc_html_e( 'Add another source', 'ad-network' ); ?></button></p>
+				<p class="description"><?php esc_html_e( 'Only in: leave the terms empty for all of them. Newest by a custom field: the field holds a date (2026-12-04, 20261204 or a Unix time); posts without it count by their published date. In a loop, the loop\'s own filters (category, author...) still apply on top of the source\'s.', 'ad-network' ); ?></p>
+			</td>
+		</tr>
+		<?php
 	}
 
 	public static function trackingTab( Fields $f ): void {

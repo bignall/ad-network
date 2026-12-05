@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,6 +22,13 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.7.0 =
+* Make your own content sources under Ads → Settings → Content sources, without code: a name, posts or comments of any post type, optionally only some categories, tags or other terms, and whether "newest" means published, last updated or a date in a custom field. Each has its own pool, half-life and order.
+* Use a source by name in a post loop: adn_random = home-posts in an Etch WP Query loop (or any WP_Query). adn_random = true still uses the Random posts source.
+* A loop can change the settings for itself with adn_pool, adn_half_life and adn_order (random or newest).
+* Show a source as a list with [adn_slot source="home-posts" count="3"].
+* For developers: adn_register_source() takes 'type' => 'posts', so a plugin's own source can be used in a loop by name too.
 
 = 0.6.0 =
 * Random posts for post loops: add the argument adn_random = true to an Etch WP Query loop, or any WP_Query, and it shows a random pick of the posts it would find, with newer ones more likely. The loop's own filters (post type, category...) still apply. Set how many of the newest to pick from, the half-life and the order under Ads → Settings → Content sources → Random posts.

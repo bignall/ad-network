@@ -13,7 +13,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | — | To-do Hub integration | Done (0.3.0), off by default since 0.4.0 |
 | 2.5 | Ad categories, 1–5 star ratings, Ad Spot block, custom sizes and placements, simplified first release | Done (0.4.0) |
 | 2.6 | Content sources: random, recency-weighted lists from other plugins | Done (0.5.0) |
-| 2.7 | Random posts in any post loop (`adn_random`) | **Done (0.6.0)** |
+| 2.7 | Random posts in any post loop (`adn_random`) | Done (0.6.0) |
+| 2.8 | Named content sources made in the settings, per-loop settings | **Done (0.7.0)** |
 | 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
@@ -99,6 +100,37 @@ editor. A native Etch element will follow once Etch offers plugins a way to add 
 
 ## Content sources
 
+### Make your own (no code)
+
+**Ads → Settings → Content sources → Your content sources**: add a row with
+
+- **Name**, e.g. *Home posts* (its key, `home-posts`, is shown after saving).
+- **Pick from:** posts or comments, of any post type.
+- **Only in** (posts): a taxonomy and term slugs, comma-separated (e.g. Categories: `news, tips`).
+- **Newest by** (posts): published date, last updated, or a date in a custom field
+  (`2026-12-04`, `20261204` or a Unix time; posts without it use their published date).
+
+Save, and the source gets its own pool, half-life and order under **How each source picks**.
+Then:
+
+```
+adn_random = home-posts                          in an Etch WP Query loop (or any WP_Query)
+[adn_slot source="home-posts" count="3"]         a plain list of links (posts or comments)
+```
+
+In a loop, the loop's own filters and `posts_per_page` still apply on top of the source's.
+`adn_random = true` uses the built-in **Random posts** source; a name that isn't a source
+falls back to it too. A loop can change the settings for itself:
+
+| Argument | Value |
+| --- | --- |
+| `adn_pool` | how many of the newest to pick from (`0` = all) |
+| `adn_half_life` | days for the chance to halve (`0` = all equal) |
+| `adn_order` | `random` or `newest` |
+
+### From a plugin (code)
+
+
 A content source is a list another plugin builds on each page view, such as Pulse Question's
 recent answers and past questions. Ad Network picks items from it at random, weighted toward
 recent ones, and shows them in a spot. Nothing is stored as an ad, and no ad label or tracking is
@@ -111,6 +143,7 @@ add_action( 'adn_register_sources', function () {
 		'items'    => fn ( int $pool, array $args ): array => ..., // Newest first: list of array( 'id' => 12, 'time' => 1765000000 ). $pool 0 = all.
 		'render'   => fn ( array $ids, array $args ): string => ..., // The whole list for the picked IDs, in the order given.
 		'args'     => fn ( array $raw ): array => ...,               // Optional: clean the args a page passes.
+		'type'     => 'posts',                                        // Optional: the IDs are posts, so adn_random = acme/recent-posts works in a loop.
 		'defaults' => array( 'pool' => 50, 'half_life' => 7, 'order' => 'random' ), // Optional. order: random or newest.
 	) );
 } );
