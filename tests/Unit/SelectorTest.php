@@ -150,8 +150,8 @@ final class SelectorTest extends TestCase {
 				array( 'id' => 7, 'sizes' => array( 'leaderboard', 'medium_rectangle' ), 'weight' => 3 ),
 			)
 		);
-		$this->assertSame( array( 'ad' => 7, 'size' => 'medium_rectangle' ), $selector->fill( array( 's' => 'medium_rectangle' ) )['s'] );
-		$this->assertSame( array( 'ad' => 7, 'size' => 'leaderboard' ), $selector->fill( array( 's' => 'leaderboard' ) )['s'] );
+		$this->assertSame( array( 'ad' => 7, 'size' => 'medium_rectangle', 'creative' => '' ), $selector->fill( array( 's' => 'medium_rectangle' ) )['s'] );
+		$this->assertSame( array( 'ad' => 7, 'size' => 'leaderboard', 'creative' => '' ), $selector->fill( array( 's' => 'leaderboard' ) )['s'] );
 		$this->assertNull( $selector->fill( array( 's' => 'square' ) )['s'] );
 	}
 
@@ -181,5 +181,53 @@ final class SelectorTest extends TestCase {
 		}
 		ksort( $seen );
 		$this->assertSame( array( 'leaderboard', 'medium_rectangle', 'square' ), array_keys( $seen ) );
+	}
+
+	/** Three 250×250 versions and one 728×90. */
+	private function versioned(): array {
+		return array(
+			array(
+				'id'         => 7,
+				'sizes'      => array( 'square', 'leaderboard' ),
+				'creatives'  => array(
+					array( 'id' => 'a', 'size' => 'square' ),
+					array( 'id' => 'b', 'size' => 'square' ),
+					array( 'id' => 'c', 'size' => 'leaderboard' ),
+					array( 'id' => 'd', 'size' => 'square' ),
+				),
+				'weight'     => 3,
+				'categories' => array( 'hero' ),
+			),
+		);
+	}
+
+	public function test_a_size_with_several_versions_shows_each_of_them(): void {
+		$selector = new Selector( $this->versioned() );
+		$seen     = array();
+		for ( $i = 0; $i < 300; $i++ ) {
+			$pick = $selector->fill( array( 's' => 'square' ) )['s'];
+			$this->assertSame( 'square', $pick['size'] );
+			$seen[ $pick['creative'] ] = true;
+		}
+		ksort( $seen );
+		$this->assertSame( array( 'a', 'b', 'd' ), array_keys( $seen ), 'Only the square versions, all of them.' );
+		$this->assertSame( array( 'ad' => 7, 'size' => 'leaderboard', 'creative' => 'c' ), $selector->fill( array( 's' => 'leaderboard' ) )['s'] );
+	}
+
+	public function test_any_size_slot_picks_from_all_versions(): void {
+		$selector = new Selector( $this->versioned() );
+		$seen     = array();
+		for ( $i = 0; $i < 400; $i++ ) {
+			$pick                      = $selector->fill( array( 's' => array( 'size' => 'any', 'category' => 'hero' ) ) )['s'];
+			$seen[ $pick['creative'] ] = $pick['size'];
+		}
+		ksort( $seen );
+		$this->assertSame( array( 'a' => 'square', 'b' => 'square', 'c' => 'leaderboard', 'd' => 'square' ), $seen );
+	}
+
+	public function test_versions_of_one_ad_still_show_once_per_page(): void {
+		$result = ( new Selector( $this->versioned() ) )->fill( array( 'one' => 'square', 'two' => 'square' ) );
+		$this->assertSame( 7, $result['one']['ad'] );
+		$this->assertNull( $result['two'] );
 	}
 }

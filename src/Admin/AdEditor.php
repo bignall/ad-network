@@ -75,14 +75,14 @@ final class AdEditor {
 		$links     = $cloaker ? LinkCloaker::choices() : array();
 		$rating    = Ads::rating( $id );
 		if ( ! $creatives ) {
-			$creatives = array( array( 'size' => '', 'type' => Ads::TYPE_IMAGE, 'image_id' => 0, 'alt' => '', 'html' => '', 'third_party' => 0 ) );
+			$creatives = array( array( 'id' => '', 'size' => '', 'type' => Ads::TYPE_IMAGE, 'image_id' => 0, 'alt' => '', 'html' => '', 'third_party' => 0 ) );
 		}
 
 		wp_nonce_field( 'adn_save_ad', self::NONCE );
 		?>
 		<div class="adn-sizes-head">
 			<h3><?php esc_html_e( 'Sizes', 'ad-network' ); ?></h3>
-			<p class="description"><?php esc_html_e( 'Give the ad one or more sizes, each an image or HTML. It can show in spots of any of these sizes, and in "any size" spots for its categories (in one of its sizes, at random). It shows at most once on a page. Turn sizes on or off in Ads → Settings.', 'ad-network' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Give the ad one or more sizes, each an image or HTML. Add a size more than once for different versions of it (three 250×250 images, say): they take turns. The ad can show in spots of any of its sizes, and in "any size" spots for its categories (in one of its versions, at random). It shows at most once on a page. Turn sizes on or off in Ads → Settings.', 'ad-network' ); ?></p>
 		</div>
 		<div class="adn-sizes" id="adn-sizes" data-next="<?php echo esc_attr( (string) count( $creatives ) ); ?>">
 			<?php
@@ -144,7 +144,7 @@ final class AdEditor {
 	 * One size of the ad: its size, and its image or HTML.
 	 *
 	 * @param string                                                                                       $index    Position in the form ('__i__' in the template).
-	 * @param array{size: string, type: string, image_id: int, alt: string, html: string, third_party: int} $creative The size.
+	 * @param array{id: string, size: string, type: string, image_id: int, alt: string, html: string, third_party: int} $creative The size.
 	 * @param bool                                                                                         $can_code Whether the user may save third-party code.
 	 */
 	private static function renderSize( string $index, array $creative, bool $can_code ): void {
@@ -159,6 +159,7 @@ final class AdEditor {
 		?>
 		<div class="adn-size-card" data-index="<?php echo esc_attr( $index ); ?>">
 			<div class="adn-size-card__head">
+				<input type="hidden" name="<?php echo esc_attr( $name ); ?>[id]" value="<?php echo esc_attr( $creative['id'] ); ?>">
 				<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-key"><?php esc_html_e( 'Size', 'ad-network' ); ?></label>
 				<select id="<?php echo esc_attr( $id ); ?>-key" name="<?php echo esc_attr( $name ); ?>[size]" class="adn-size-key">
 					<option value=""><?php esc_html_e( '— Choose a size —', 'ad-network' ); ?></option>
@@ -286,6 +287,7 @@ final class AdEditor {
 					$stripped = true;
 				}
 				$creatives[] = array(
+					'id'          => (string) ( $row['id'] ?? '' ),
 					'size'        => $size,
 					'type'        => Ads::TYPE_HTML,
 					'html'        => $html,
@@ -294,6 +296,7 @@ final class AdEditor {
 			} else {
 				$image_id    = absint( $row['image_id'] ?? 0 );
 				$creatives[] = array(
+					'id'       => (string) ( $row['id'] ?? '' ),
 					'size'     => $size,
 					'type'     => Ads::TYPE_IMAGE,
 					'image_id' => $image_id && wp_attachment_is_image( $image_id ) ? $image_id : 0,

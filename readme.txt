@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.13.0
+Stable tag: 0.13.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,10 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.13.1 =
+* An ad can use the same size more than once, for different versions of it (three 250×250 images, say). A spot of that size shows one of them at random; the ad still shows at most once on a page.
+* Each version keeps its own id, ready for counting views per version later.
 
 = 0.13.0 =
 * An ad can now have several sizes, each an image or HTML, sharing one link, rating and categories. Spots of any of its sizes can show it; "any size" spots show one of its sizes at random. It still shows at most once on a page.

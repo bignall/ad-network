@@ -40,22 +40,6 @@
 		$warn.text( cfg.i18n.mismatch.replace( '%1$s', w ).replace( '%2$s', h ).replace( '%3$s', size.width ).replace( '%4$s', size.height ) ).show();
 	}
 
-	// A size can be used once per ad: grey it out in the other cards.
-	function markUsedSizes() {
-		var used = {};
-		$( '#adn-sizes .adn-size-key' ).each( function () {
-			if ( this.value ) {
-				used[ this.value ] = ( used[ this.value ] || 0 ) + 1;
-			}
-		} );
-		$( '#adn-sizes .adn-size-key' ).each( function () {
-			var own = this.value;
-			$( this ).find( 'option' ).each( function () {
-				this.disabled = !! this.value && this.value !== own && !! used[ this.value ];
-			} );
-		} );
-	}
-
 	function setUp( $card ) {
 		toggleType( $card );
 		checkImageSize( $card );
@@ -69,7 +53,6 @@
 		$list.children( '.adn-size-card' ).each( function () {
 			setUp( $( this ) );
 		} );
-		markUsedSizes();
 
 		$( '#adn-size-add' ).on( 'click', function () {
 			var next = parseInt( $list.attr( 'data-next' ), 10 ) || 0;
@@ -77,8 +60,7 @@
 			var $card = $( html );
 			$list.attr( 'data-next', next + 1 ).append( $card );
 			setUp( $card );
-			markUsedSizes();
-			$card.find( '.adn-size-key' ).trigger( 'focus' );
+				$card.find( '.adn-size-key' ).trigger( 'focus' );
 		} );
 
 		$list.on( 'click', '.adn-size-remove', function () {
@@ -88,8 +70,7 @@
 				return;
 			}
 			$card.remove();
-			markUsedSizes();
-		} );
+			} );
 
 		$list.on( 'change', '.adn-size-type', function () {
 			toggleType( $( this ).closest( '.adn-size-card' ) );
@@ -97,8 +78,7 @@
 
 		$list.on( 'change', '.adn-size-key', function () {
 			checkImageSize( $( this ).closest( '.adn-size-card' ) );
-			markUsedSizes();
-		} );
+			} );
 
 		$list.on( 'click', '.adn-image-choose', function ( e ) {
 			e.preventDefault();
@@ -125,10 +105,9 @@
 					if ( ! $key.val() ) {
 						$.each( cfg.sizes || {}, function ( key, size ) {
 							var $opt = $key.find( 'option[value="' + key + '"]' );
-							if ( size.width === img.width && size.height === img.height && $opt.length && ! $opt.prop( 'disabled' ) ) {
+							if ( size.width === img.width && size.height === img.height && $opt.length ) {
 								$key.val( key );
-								markUsedSizes();
-								return false;
+														return false;
 							}
 						} );
 					}

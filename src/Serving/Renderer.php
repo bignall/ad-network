@@ -17,13 +17,13 @@ use AdNetwork\Sizes;
 final class Renderer {
 
 	/**
-	 * Markup for one size of an ad, or '' if it can't be shown right now.
+	 * Markup for one version of an ad, or '' if it can't be shown right now.
 	 *
-	 * @param string $size_key The size to show; '' for the ad's first.
+	 * @param string $creative_id The version to show (its id); '' for the ad's first.
 	 */
-	public static function render( int $ad_id, string $size_key = '' ): string {
+	public static function render( int $ad_id, string $creative_id = '' ): string {
 		$creatives = Ads::creatives( $ad_id );
-		$creative  = '' === $size_key ? ( $creatives[0] ?? null ) : Ads::creative( $ad_id, $size_key );
+		$creative  = '' === $creative_id ? ( $creatives[0] ?? null ) : Ads::creative( $ad_id, $creative_id );
 		$size      = $creative ? Sizes::get( $creative['size'] ) : null;
 		if ( ! $creative || ! $size ) {
 			return '';
@@ -42,9 +42,10 @@ final class Renderer {
 		 *
 		 * @param string $html  Markup.
 		 * @param int    $ad_id Ad ID.
-		 * @param string $size  Size key shown.
+		 * @param string $size     Size key shown.
+		 * @param string $version  Id of the version shown (an ad can have several of one size).
 		 */
-		return (string) apply_filters( 'adn_ad_html', $html, $ad_id, $creative['size'] );
+		return (string) apply_filters( 'adn_ad_html', $html, $ad_id, $creative['size'], $creative['id'] );
 	}
 
 	/**
