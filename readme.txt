@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.5.1
+Stable tag: 0.5.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,9 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.5.2 =
+* Content sources show the items they pick in random order, so the newest aren't always on top. Newer items are still more likely to be picked. To go back to newest first, choose it under Ads → Settings → Content sources.
 
 = 0.5.1 =
 * New adn_source_pick() for developers: the items a content source picks, without markup, to feed a loop of your own (for example Pulse Question's "random" query for Etch loops).

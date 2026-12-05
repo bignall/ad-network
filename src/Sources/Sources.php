@@ -8,9 +8,9 @@
  *   adn_register_source( 'acme/recent-posts', array(
  *       'label'    => 'Recent posts (Acme)',
  *       'items'    => fn ( int $pool, array $args ): array => ...,  // Newest first: list of array( 'id' => 12, 'time' => 1765000000 ). $pool 0 = all.
- *       'render'   => fn ( array $ids, array $args ): string => ..., // The whole list for the picked IDs, newest first. '' for nothing.
+ *       'render'   => fn ( array $ids, array $args ): string => ..., // The whole list for the picked IDs, in the order given. '' for nothing.
  *       'args'     => fn ( array $raw ): array => ...,               // Optional: clean the args a page passes (they come back from the browser).
- *       'defaults' => array( 'pool' => 50, 'half_life' => 7 ),       // Optional.
+ *       'defaults' => array( 'pool' => 50, 'half_life' => 7, 'order' => 'random' ), // Optional. order: random or newest.
  *   ) );
  *
  * and shows it with adn_source_spot( 'acme/recent-posts', 6, $args ) or
@@ -32,7 +32,13 @@ final class Sources {
 	public const MAX_COUNT         = 50;
 	public const MAX_POOL          = 1000;
 
-	/** @var array<string, array{label: string, description: string, items: callable, render: callable, args: callable|null, defaults: array{pool: int, half_life: float}}> */
+	/** Show the picked items in random order. */
+	public const ORDER_RANDOM = 'random';
+
+	/** Show the picked items newest first. */
+	public const ORDER_NEWEST = 'newest';
+
+	/** @var array<string, array{label: string, description: string, items: callable, render: callable, args: callable|null, defaults: array{pool: int, half_life: float, order: string}}> */
 	private static array $sources = array();
 
 	private static bool $registered = false;
@@ -74,6 +80,7 @@ final class Sources {
 			'defaults'    => array(
 				'pool'      => self::clampPool( (int) ( $defaults['pool'] ?? self::DEFAULT_POOL ) ),
 				'half_life' => self::clampHalfLife( (float) ( $defaults['half_life'] ?? self::DEFAULT_HALF_LIFE ) ),
+				'order'     => self::cleanOrder( $defaults['order'] ?? self::ORDER_RANDOM ),
 			),
 		);
 		return true;
@@ -89,7 +96,7 @@ final class Sources {
 		return isset( self::$sources[ $key ] );
 	}
 
-	/** @return array<string, array{label: string, description: string, defaults: array{pool: int, half_life: float}}> */
+	/** @return array<string, array{label: string, description: string, defaults: array{pool: int, half_life: float, order: string}}> */
 	public static function all(): array {
 		self::collect();
 		return array_map(
@@ -103,20 +110,28 @@ final class Sources {
 	}
 
 	/**
-	 * A source's settings: how many recent items to pick from (0 = all) and the half-life in days.
+	 * A source's settings: how many recent items to pick from (0 = all), the half-life in days and
+	 * the order to show them in.
 	 *
-	 * @return array{pool: int, half_life: float}
+	 * @return array{pool: int, half_life: float, order: string}
 	 */
 	public static function config( string $key ): array {
 		$defaults = self::$sources[ $key ]['defaults'] ?? array(
 			'pool'      => self::DEFAULT_POOL,
 			'half_life' => self::DEFAULT_HALF_LIFE,
+			'order'     => self::ORDER_RANDOM,
 		);
 		$saved    = (array) ( ( (array) Settings::get( 'sources' ) )[ $key ] ?? array() );
 		return array(
 			'pool'      => self::clampPool( (int) ( $saved['pool'] ?? $defaults['pool'] ) ),
 			'half_life' => self::clampHalfLife( (float) ( $saved['half_life'] ?? $defaults['half_life'] ) ),
+			'order'     => self::cleanOrder( $saved['order'] ?? $defaults['order'] ),
 		);
+	}
+
+	/** "newest" or "random" (anything else). */
+	public static function cleanOrder( mixed $order ): string {
+		return self::ORDER_NEWEST === $order ? self::ORDER_NEWEST : self::ORDER_RANDOM;
 	}
 
 	public static function clampPool( int $pool ): int {
@@ -156,7 +171,7 @@ final class Sources {
 	}
 
 	/**
-	 * The IDs to show, newest first.
+	 * The IDs to show, in the source's order (random, or newest first).
 	 *
 	 * @param array<string, mixed> $args Cleaned args for the source.
 	 * @return list<int|string>
@@ -168,16 +183,17 @@ final class Sources {
 		$count  = max( 1, min( self::MAX_COUNT, $count ) );
 		$config = self::config( $key );
 		$items  = (array) ( self::$sources[ $key ]['items'] )( $config['pool'], $args );
-		return self::choose( $items, $count, $config['half_life'], $sampler ?? new WeightedSample(), $now ?? time() );
+		return self::choose( $items, $count, $config['half_life'], $sampler ?? new WeightedSample(), $now ?? time(), $config['order'] );
 	}
 
 	/**
-	 * Choose from items by recency weight; the result is newest first.
+	 * Choose from items by recency weight, then put them in random order or newest first.
 	 *
 	 * @param list<array{id: int|string, time: int}> $items Candidates.
+	 * @param string                                 $order ORDER_RANDOM or ORDER_NEWEST.
 	 * @return list<int|string>
 	 */
-	public static function choose( array $items, int $count, float $half_life, WeightedSample $sampler, int $now ): array {
+	public static function choose( array $items, int $count, float $half_life, WeightedSample $sampler, int $now, string $order = self::ORDER_RANDOM ): array {
 		$weights = array();
 		$times   = array();
 		foreach ( $items as $item ) {
@@ -190,6 +206,9 @@ final class Sources {
 			$weights[ $id ] = WeightedSample::recency( ( $now - $time ) / DAY_IN_SECONDS, $half_life );
 		}
 		$picked = $sampler->pick( $weights, $count );
+		if ( self::ORDER_NEWEST !== $order ) {
+			return $sampler->shuffle( $picked );
+		}
 		usort( $picked, static fn ( $a, $b ): int => $times[ $b ] <=> $times[ $a ] );
 		return $picked;
 	}
@@ -200,7 +219,7 @@ final class Sources {
 	 *
 	 * @param mixed                $input   Submitted rows: key => array( pool, half_life ).
 	 * @param array<string, mixed> $current Saved rows.
-	 * @return array<string, array{pool: int, half_life: float}>
+	 * @return array<string, array{pool: int, half_life: float, order: string}>
 	 */
 	public static function sanitizeSettings( mixed $input, array $current ): array {
 		$out = array();
@@ -209,6 +228,7 @@ final class Sources {
 				$out[ self::sanitizeKey( (string) $key ) ] = array(
 					'pool'      => self::clampPool( (int) ( $row['pool'] ?? self::DEFAULT_POOL ) ),
 					'half_life' => self::clampHalfLife( (float) ( $row['half_life'] ?? self::DEFAULT_HALF_LIFE ) ),
+					'order'     => self::cleanOrder( $row['order'] ?? self::ORDER_RANDOM ),
 				);
 			}
 		}
@@ -220,6 +240,7 @@ final class Sources {
 			$out[ $key ] = array(
 				'pool'      => ! empty( $row['all'] ) ? 0 : self::clampPool( max( 1, (int) ( $row['pool'] ?? self::DEFAULT_POOL ) ) ),
 				'half_life' => self::clampHalfLife( (float) ( $row['half_life'] ?? self::DEFAULT_HALF_LIFE ) ),
+				'order'     => self::cleanOrder( $row['order'] ?? self::ORDER_RANDOM ),
 			);
 		}
 		return $out;

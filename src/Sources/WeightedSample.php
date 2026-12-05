@@ -45,6 +45,25 @@ final class WeightedSample {
 	}
 
 	/**
+	 * The same items in random order (Fisher–Yates), every order equally likely.
+	 *
+	 * @param list<int|string> $items Items.
+	 * @return list<int|string>
+	 */
+	public function shuffle( array $items ): array {
+		$items = array_values( $items );
+		for ( $i = count( $items ) - 1; $i > 0; $i-- ) {
+			$j = min( $i, (int) floor( ( $this->random )() * ( $i + 1 ) ) );
+			if ( $j !== $i ) {
+				$swap        = $items[ $i ];
+				$items[ $i ] = $items[ $j ];
+				$items[ $j ] = $swap;
+			}
+		}
+		return $items;
+	}
+
+	/**
 	 * How likely an item of a given age is to be picked, compared with a brand-new one: halves
 	 * every $half_life days. A half-life of 0 makes every item equally likely.
 	 *

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Ad Network
  * Description:       Run your own ads: image and HTML ads grouped into categories and rated 1–5 stars, shown at random (higher-rated ads more often) with a shortcode, block, widget or automatic placements. Page-cache safe.
- * Version:           0.5.1
+ * Version:           0.5.2
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            RB Creative Solutions
@@ -91,7 +91,7 @@ function adn_source_spot( $key, $count = 6, $args = array() ) {
 }
 
 /**
- * Pick items from a content source without markup: the IDs, newest first, chosen at random and
+ * Pick items from a content source without markup: the IDs, in the source's order, chosen at random and
  * weighted toward recent ones with the source's Content sources settings. Use it to feed your own
  * loop (a WP_Query with post__in, say). Empty if the source isn't registered or has nothing.
  *
