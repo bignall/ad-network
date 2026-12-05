@@ -13,10 +13,41 @@ use AdNetwork\Tracking\DailyTable;
 use AdNetwork\Tracking\EventsTable;
 use AdNetwork\Tracking\Rollup;
 use AdNetwork\Vendor\Bignall\WPFoundation\Plugin;
+use AdNetwork\Vendor\Bignall\WPFoundation\Support\Handlers\RemoteRegistrationHandler;
+use AdNetwork\Vendor\Bignall\WPFoundation\Support\Support;
 
 final class Bootstrap {
 
 	public const PREFIX = 'adn';
+
+	public const SUPPORT_URL = 'https://rbcreativesolutions.net/support/';
+
+	public const PRIVACY_URL = 'https://rbcreativesolutions.net/privacy-policy/';
+
+	public const REGISTER_URL = 'https://rbcreativesolutions.net/wp-json/rb-registrations/v1/register';
+
+	/**
+	 * The support box on the settings screen, with optional free registration. Shared with the
+	 * other RB Creative Solutions plugins, so registering once covers them all.
+	 */
+	public static function support(): Support {
+		return Support::make( self::SUPPORT_URL )
+			->author( 'RB Creative Solutions' )
+			->group( 'rb-creative-solutions' )
+			->registration(
+				new RemoteRegistrationHandler( self::REGISTER_URL ),
+				perks: array(
+					__( 'Priority email support', 'ad-network' ),
+					__( 'Early access to new versions', 'ad-network' ),
+					__( 'Tips for getting more from your ad spots', 'ad-network' ),
+				),
+				privacyUrl: self::PRIVACY_URL,
+				confirmByEmail: true
+			)
+			->screens( Ads::POST_TYPE . '_page_' . Admin\SettingsPage::SLUG )
+			// Not on WordPress.org yet, so no review link in the footer.
+			->reviewUrl( '' );
+	}
 
 	public static function plugin( string $file ): Plugin {
 		$plugin = Plugin::create( $file, self::PREFIX )
@@ -37,6 +68,12 @@ final class Bootstrap {
 		return $plugin
 			->deactivationSurvey()
 			->deleteDataOnUninstall( static fn (): bool => (bool) Settings::get( 'remove_data' ) )
-			->onReady( static fn ( Plugin $plugin ) => App::boot( $plugin ) );
+			->onReady( static fn ( Plugin $plugin ) => App::boot( $plugin ) )
+			// On init, so its translated text isn't loaded too early.
+			->onReady(
+				static function ( Plugin $plugin ): void {
+					add_action( 'init', static fn () => $plugin->support( self::support() ) );
+				}
+			);
 	}
 }
