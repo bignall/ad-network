@@ -134,7 +134,8 @@ final class Rest {
 	public static function serve( WP_REST_Request $request ): WP_REST_Response {
 		$page     = (int) $request['page'];
 		$track    = self::tracking();
-		$selector = new Selector( self::underCaps( Ads::servable(), Caps::views( $request['seen'] ) ) );
+		$ads      = self::running( Ads::servable(), time(), wp_timezone() );
+		$selector = new Selector( self::underCaps( $ads, Caps::views( $request['seen'] ) ) );
 		$used     = array_fill_keys( array_filter( array_map( 'absint', (array) $request['exclude'] ) ), true );
 		$out      = array();
 
@@ -201,6 +202,21 @@ final class Rest {
 		$response = new WP_REST_Response( array( 'ads' => (object) $out ) );
 		$response->header( 'Cache-Control', 'no-store, max-age=0' );
 		return $response;
+	}
+
+	/**
+	 * Servable ads whose schedule has them running now.
+	 *
+	 * @param list<array<string, mixed>> $ads Servable ads.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function running( array $ads, int $now, \DateTimeZone $tz ): array {
+		return array_values(
+			array_filter(
+				$ads,
+				static fn ( array $ad ): bool => empty( $ad['schedule'] ) || Schedule::isRunning( Schedule::clean( $ad['schedule'] ), $now, $tz )
+			)
+		);
 	}
 
 	/**

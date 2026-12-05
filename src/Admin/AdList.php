@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace AdNetwork\Admin;
 
 use AdNetwork\Ads;
+use AdNetwork\Schedule;
 use AdNetwork\App;
 use AdNetwork\Features;
 use AdNetwork\Integrations\LinkCloaker;
@@ -128,6 +129,17 @@ final class AdList {
 			$states['draft'] = __( 'Paused', 'ad-network' );
 		} elseif ( 'publish' === $post->post_status && ! Ads::isComplete( $post->ID ) ) {
 			$states['adn_incomplete'] = __( 'Incomplete', 'ad-network' );
+		} elseif ( 'publish' === $post->post_status ) {
+			$schedule = Schedule::get( $post->ID );
+			$status   = Schedule::isEmpty( $schedule ) ? '' : Schedule::status( $schedule, time(), wp_timezone() );
+			if ( Schedule::NOT_YET === $status ) {
+				/* translators: %s: date */
+				$states['adn_schedule'] = sprintf( __( 'Starts %s', 'ad-network' ), wp_date( (string) get_option( 'date_format' ), $schedule['start'] ) );
+			} elseif ( Schedule::ENDED === $status ) {
+				$states['adn_schedule'] = __( 'Ended', 'ad-network' );
+			} elseif ( ! Schedule::isEmpty( $schedule ) ) {
+				$states['adn_schedule'] = __( 'Scheduled', 'ad-network' );
+			}
 		}
 		return $states;
 	}

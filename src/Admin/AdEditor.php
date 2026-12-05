@@ -1,6 +1,6 @@
 <?php
 /**
- * The ad edit screen: its sizes (each an image or HTML), link, star rating and frequency caps.
+ * The ad edit screen: its sizes (each an image or HTML), link, star rating, frequency caps and schedule.
  *
  * @package AdNetwork
  */
@@ -11,6 +11,7 @@ namespace AdNetwork\Admin;
 
 use AdNetwork\Ads;
 use AdNetwork\Caps;
+use AdNetwork\Schedule;
 use AdNetwork\App;
 use AdNetwork\Features;
 use AdNetwork\Integrations\LinkCloaker;
@@ -156,8 +157,122 @@ final class AdEditor {
 			<?php self::renderCap( '__i__', array( 'limit' => 3, 'period' => 'day', 'per' => Caps::PER_AD ) ); ?>
 		</template>
 
+		<?php self::renderSchedule( $id ); ?>
+
 		<p class="description"><?php esc_html_e( 'Publish the ad to put it in rotation. Switch it to Draft to pause it.', 'ad-network' ); ?></p>
 		<?php
+	}
+
+	/** The Schedule section: start, end, days and hours. */
+	private static function renderSchedule( int $id ): void {
+		$schedule = Schedule::get( $id );
+		$tz       = wp_timezone();
+		$local    = static fn ( int $ts ): string => $ts ? ( new \DateTimeImmutable( '@' . $ts ) )->setTimezone( $tz )->format( 'Y-m-d\TH:i' ) : '';
+		$hours    = $schedule['from'] !== $schedule['to'];
+		$status   = self::scheduleStatus( $schedule );
+		?>
+		<div class="adn-sizes-head">
+			<h3><?php esc_html_e( 'Schedule', 'ad-network' ); ?></h3>
+			<p class="description">
+				<?php
+				printf(
+					/* translators: %s: time zone name, e.g. "Europe/London" or "UTC+1". */
+					esc_html__( 'When the ad runs. Leave it all blank to run it whenever it\'s published. Times are in the site\'s time zone (%s).', 'ad-network' ),
+					esc_html( wp_timezone_string() )
+				);
+				?>
+			</p>
+		</div>
+		<table class="form-table adn-ad-form adn-schedule" role="presentation">
+			<tr>
+				<th scope="row"><label for="adn-schedule-start"><?php esc_html_e( 'Starts', 'ad-network' ); ?></label></th>
+				<td><input type="datetime-local" id="adn-schedule-start" name="adn[schedule][start]" value="<?php echo esc_attr( $local( $schedule['start'] ) ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="adn-schedule-end"><?php esc_html_e( 'Ends', 'ad-network' ); ?></label></th>
+				<td><input type="datetime-local" id="adn-schedule-end" name="adn[schedule][end]" value="<?php echo esc_attr( $local( $schedule['end'] ) ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Days', 'ad-network' ); ?></th>
+				<td>
+					<fieldset>
+						<legend class="screen-reader-text"><?php esc_html_e( 'Days', 'ad-network' ); ?></legend>
+						<?php foreach ( Schedule::dayChoices() as $day => $label ) : ?>
+							<label class="adn-schedule-day"><input type="checkbox" name="adn[schedule][days][]" value="<?php echo esc_attr( (string) $day ); ?>" <?php checked( ! $schedule['days'] || in_array( $day, $schedule['days'], true ) ); ?>> <?php echo esc_html( $label ); ?></label>
+						<?php endforeach; ?>
+					</fieldset>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Hours', 'ad-network' ); ?></th>
+				<td>
+					<label for="adn-schedule-from"><?php esc_html_e( 'From', 'ad-network' ); ?></label>
+					<input type="time" id="adn-schedule-from" name="adn[schedule][from]" value="<?php echo esc_attr( $hours ? Schedule::time( $schedule['from'] ) : '' ); ?>">
+					<label for="adn-schedule-to"><?php esc_html_e( 'to', 'ad-network' ); ?></label>
+					<input type="time" id="adn-schedule-to" name="adn[schedule][to]" value="<?php echo esc_attr( $hours ? Schedule::time( $schedule['to'] ) : '' ); ?>">
+					<p class="description"><?php esc_html_e( 'Leave blank for all day. A later "from" than "to" runs past midnight (22:00 to 02:00).', 'ad-network' ); ?></p>
+				</td>
+			</tr>
+		</table>
+		<input type="hidden" name="adn[schedule_sent]" value="1">
+		<?php if ( '' !== $status ) : ?>
+			<p class="adn-schedule-status"><strong><?php echo esc_html( $status ); ?></strong></p>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Where the ad's schedule stands now, in words, or '' for no schedule.
+	 *
+	 * @param array{start: int, end: int, days: list<int>, from: int, to: int} $schedule
+	 */
+	public static function scheduleStatus( array $schedule ): string {
+		if ( Schedule::isEmpty( $schedule ) ) {
+			return '';
+		}
+		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+		switch ( Schedule::status( $schedule, time(), wp_timezone() ) ) {
+			case Schedule::NOT_YET:
+				/* translators: %s: date and time */
+				return sprintf( __( 'Starts %s.', 'ad-network' ), wp_date( $format, $schedule['start'] ) );
+			case Schedule::ENDED:
+				/* translators: %s: date and time */
+				return sprintf( __( 'Ended %s.', 'ad-network' ), wp_date( $format, $schedule['end'] ) );
+			case Schedule::OFF_HOURS:
+				return __( 'Outside its days or hours right now.', 'ad-network' );
+			default:
+				return $schedule['end']
+					/* translators: %s: date and time */
+					? sprintf( __( 'Running now, until %s.', 'ad-network' ), wp_date( $format, $schedule['end'] ) )
+					: __( 'Running now.', 'ad-network' );
+		}
+	}
+
+	/**
+	 * A schedule from the form: local date-times to timestamps, "09:30" to minutes.
+	 *
+	 * @param array<string, mixed> $in The form's schedule fields.
+	 * @return array{start: int, end: int, days: list<int>, from: int, to: int}
+	 */
+	public static function scheduleFromForm( array $in ): array {
+		$tz    = wp_timezone();
+		$stamp = static function ( mixed $value ) use ( $tz ): int {
+			$date = is_string( $value ) && '' !== $value ? \DateTimeImmutable::createFromFormat( 'Y-m-d\TH:i', $value, $tz ) : false;
+			return $date ? $date->getTimestamp() : 0;
+		};
+		$from = trim( (string) ( $in['from'] ?? '' ) );
+		$to   = trim( (string) ( $in['to'] ?? '' ) );
+		return Schedule::clean(
+			array(
+				'start' => $stamp( $in['start'] ?? '' ),
+				'end'   => $stamp( $in['end'] ?? '' ),
+				// No day ticked would never run: treat it as every day.
+				'days'  => is_array( $in['days'] ?? null ) ? $in['days'] : array(),
+				// Hours count only when both ends are set.
+				'from'  => '' !== $from && '' !== $to ? $from : 0,
+				'to'    => '' !== $from && '' !== $to ? $to : 0,
+			)
+		);
 	}
 
 	/**
@@ -369,6 +484,10 @@ final class AdEditor {
 		Ads::setMeta( $post_id, 'url', $url );
 
 		Ads::setMeta( $post_id, 'rating', Ads::clampRating( (int) ( $in['rating'] ?? Ads::DEFAULT_RATING ) ) );
+
+		if ( ! empty( $in['schedule_sent'] ) ) {
+			Schedule::set( $post_id, self::scheduleFromForm( is_array( $in['schedule'] ?? null ) ? $in['schedule'] : array() ) );
+		}
 
 		if ( ! empty( $in['caps_sent'] ) ) {
 			Caps::set( $post_id, is_array( $in['caps'] ?? null ) ? $in['caps'] : array() );

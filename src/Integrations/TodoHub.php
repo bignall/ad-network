@@ -21,6 +21,7 @@ declare(strict_types=1);
 namespace AdNetwork\Integrations;
 
 use AdNetwork\Ads;
+use AdNetwork\Schedule;
 use AdNetwork\Placements;
 use AdNetwork\Settings;
 use AdNetwork\Sizes;
@@ -197,6 +198,11 @@ final class TodoHub {
 		}
 		if ( $creatives && 0 === $showable ) {
 			$problems[] = __( 'None of its sizes can be shown, so it never shows.', 'ad-network' );
+		}
+
+		$schedule = Schedule::get( $ad_id );
+		if ( ! Schedule::isEmpty( $schedule ) && Schedule::ENDED === Schedule::status( $schedule, time(), wp_timezone() ) ) {
+			$problems[] = __( 'Its schedule has ended, so it no longer shows. Change the end date, or switch it to Draft.', 'ad-network' );
 		}
 
 		$link_id = (int) Ads::meta( $ad_id, 'link_id' );

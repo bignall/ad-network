@@ -47,7 +47,7 @@ final class Ads {
 	/** Most sizes one ad can have. */
 	public const MAX_SIZES = 20;
 
-	private const CACHE_KEY = 'adn_servable_v4';
+	private const CACHE_KEY = 'adn_servable_v5';
 
 	public const META = array(
 		'size'        => '_adn_size',        // Size key, see Sizes.
@@ -428,7 +428,7 @@ final class Ads {
 	 * each once): published, versions that are complete and turned on, and (for third-party code)
 	 * allowed by the site. Cached until an ad or the settings change.
 	 *
-	 * @return list<array{id: int, sizes: list<string>, creatives: list<array{id: string, size: string}>, weight: int, categories: list<string>, caps: list<array{limit: int, period: string, per: string}>}>
+	 * @return list<array{id: int, sizes: list<string>, creatives: list<array{id: string, size: string}>, weight: int, categories: list<string>, caps: list<array{limit: int, period: string, per: string}>, schedule: array{start: int, end: int, days: list<int>, from: int, to: int}}>
 	 */
 	public static function servable(): array {
 		$cached = get_transient( self::CACHE_KEY );
@@ -472,6 +472,7 @@ final class Ads {
 				'weight'     => self::rating( $id ),
 				'categories' => self::categories( $id ),
 				'caps'       => Caps::get( $id ),
+				'schedule'   => Schedule::get( $id ), // Checked when serving: the list is cached.
 			);
 		}
 

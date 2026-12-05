@@ -10,6 +10,7 @@
  *     "ads": [ {
  *       "uid": "example.com:42", "title": "...", "url": "https://...", "rating": 4,
  *       "caps": [ { "limit": 3, "period": "day", "per": "ad" } ],
+ *       "schedule": { "start": 1767225600, "end": 0, "days": [ 1, 2, 3, 4, 5 ], "from": 540, "to": 1020 },
  *       "categories": [ "hero" ], "modified": "2026-12-01T09:00:00+00:00",
  *       "sizes": [ {
  *         "id": "3f9c1a2b",
@@ -35,6 +36,7 @@ namespace AdNetwork\Sharing;
 
 use AdNetwork\Ads;
 use AdNetwork\Caps;
+use AdNetwork\Schedule;
 use AdNetwork\Sizes;
 
 final class Feed {
@@ -144,6 +146,7 @@ final class Feed {
 				'url'        => Ads::clickUrl( $id ),
 				'rating'     => Ads::rating( $id ),
 				'caps'       => Caps::get( $id ),
+				'schedule'   => Schedule::get( $id ),
 				'categories' => Ads::categories( $id ),
 				'modified'   => $post ? (string) get_post_modified_time( 'c', true, $post ) : '',
 				'sizes'      => $sizes,

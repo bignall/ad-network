@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.14.0
+Stable tag: 0.15.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,6 +15,7 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Ads in one or more sizes, each an image or HTML, grouped into categories (Hero, Header, Sidebar...).
 * Rate each ad 1–5 stars: higher-rated ads are shown more often.
 * Frequency caps: limit how often one visitor sees an ad ("3 times a day", "once an hour for each size"), counted in the visitor's browser with nothing stored on your server.
+* Scheduling: run an ad between two dates, on certain days of the week, or during certain hours.
 * Place an ad spot anywhere with the Ad Spot block, the [adn_slot category="hero"] shortcode (works in Etch), a widget or a template tag.
 * A spot shows ads of any size from its category, or only one size with the space reserved so the page doesn't move.
 * Automatic header, footer, in-content and sidebar placements, with a separate size for phones.
@@ -24,6 +25,11 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.15.0 =
+* Scheduling: under Schedule in the ad editor, give an ad a start and end date and time, the days of the week it runs, and the hours it runs each day (hours can run past midnight). All optional, in the site's time zone.
+* Ads start and stop on time even with page caching.
+* The Ads list shows "Starts …", "Scheduled" or "Ended"; Todo Hub flags ads whose schedule has ended. Schedules go along when ads are shared, imported or synced.
 
 = 0.14.0 =
 * Frequency caps: under Frequency caps in the ad editor, add rules like "at most 3 times per day for the whole ad" or "at most 1 time per hour for each size". Each counts for the whole ad, each size or each version, over the last hour, day, week or month.
