@@ -125,10 +125,10 @@ final class Sources {
 	}
 
 	/**
-	 * A source's settings: how many recent items to pick from (0 = all), the half-life in days and
-	 * the order to show them in.
+	 * A source's settings: how many recent items to pick from (0 = all), the half-life in days,
+	 * the order to show them in, and the ads to mix in (see ListAds).
 	 *
-	 * @return array{pool: int, half_life: float, order: string}
+	 * @return array{pool: int, half_life: float, order: string, ads_every: int, ads_category: string, ads_size: string}
 	 */
 	public static function config( string $key ): array {
 		$defaults = self::$sources[ $key ]['defaults'] ?? array(
@@ -141,7 +141,7 @@ final class Sources {
 			'pool'      => self::clampPool( (int) ( $saved['pool'] ?? $defaults['pool'] ) ),
 			'half_life' => self::clampHalfLife( (float) ( $saved['half_life'] ?? $defaults['half_life'] ) ),
 			'order'     => self::cleanOrder( $saved['order'] ?? $defaults['order'] ),
-		);
+		) + ListAds::clean( $saved );
 	}
 
 	/** "newest" or "random" (anything else). */
@@ -171,6 +171,10 @@ final class Sources {
 		if ( isset( $raw['look'] ) ) {
 			$out['look'] = Looks::clean( $raw['look'] );
 		}
+		// So are a spot's own ad settings, which replace the source's.
+		if ( ListAds::overrides( $raw ) ) {
+			$out += ListAds::clean( $raw );
+		}
 		return $out;
 	}
 
@@ -188,7 +192,18 @@ final class Sources {
 		if ( ! $ids ) {
 			return '';
 		}
-		return (string) ( self::$sources[ $key ]['render'] )( $ids, $args );
+		$html = (string) ( self::$sources[ $key ]['render'] )( $ids, $args );
+		return ListAds::insert( $html, self::adsFor( $key, $args ) );
+	}
+
+	/**
+	 * The ads to mix into a source's list: the spot's own settings if it has any, else the source's.
+	 *
+	 * @param array<string, mixed> $args Cleaned args.
+	 * @return array{ads_every: int, ads_category: string, ads_size: string}
+	 */
+	public static function adsFor( string $key, array $args ): array {
+		return ListAds::overrides( $args ) ? ListAds::clean( $args ) : ListAds::clean( self::config( $key ) );
 	}
 
 	/**
@@ -253,7 +268,7 @@ final class Sources {
 	 *
 	 * @param mixed                $input   Submitted rows: key => array( pool, half_life ).
 	 * @param array<string, mixed> $current Saved rows.
-	 * @return array<string, array{pool: int, half_life: float, order: string}>
+	 * @return array<string, array{pool: int, half_life: float, order: string, ads_every: int, ads_category: string, ads_size: string}>
 	 */
 	public static function sanitizeSettings( mixed $input, array $current ): array {
 		$out = array();
@@ -263,7 +278,7 @@ final class Sources {
 					'pool'      => self::clampPool( (int) ( $row['pool'] ?? self::DEFAULT_POOL ) ),
 					'half_life' => self::clampHalfLife( (float) ( $row['half_life'] ?? self::DEFAULT_HALF_LIFE ) ),
 					'order'     => self::cleanOrder( $row['order'] ?? self::ORDER_RANDOM ),
-				);
+				) + ListAds::clean( $row );
 			}
 		}
 		foreach ( is_array( $input ) ? $input : array() as $key => $row ) {
@@ -275,7 +290,7 @@ final class Sources {
 				'pool'      => ! empty( $row['all'] ) ? 0 : self::clampPool( max( 1, (int) ( $row['pool'] ?? self::DEFAULT_POOL ) ) ),
 				'half_life' => self::clampHalfLife( (float) ( $row['half_life'] ?? self::DEFAULT_HALF_LIFE ) ),
 				'order'     => self::cleanOrder( $row['order'] ?? self::ORDER_RANDOM ),
-			);
+			) + ListAds::clean( $row );
 		}
 		return $out;
 	}

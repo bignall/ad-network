@@ -55,6 +55,13 @@ final class Rest {
 						'default' => 0,
 						'minimum' => 0,
 					),
+					'exclude' => array(
+						// Ads already on the page (from an earlier request), so they aren't repeated.
+						'type'     => 'array',
+						'default'  => array(),
+						'maxItems' => 200,
+						'items'    => array( 'type' => 'integer' ),
+					),
 					'slots' => array(
 						'type'     => 'array',
 						'required' => true,
@@ -108,7 +115,7 @@ final class Rest {
 		$page     = (int) $request['page'];
 		$track    = self::tracking();
 		$selector = new Selector( Ads::servable() );
-		$used     = array();
+		$used     = array_fill_keys( array_filter( array_map( 'absint', (array) $request['exclude'] ) ), true );
 		$out      = array();
 
 		foreach ( (array) $request['slots'] as $slot ) {

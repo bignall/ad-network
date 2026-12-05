@@ -48,6 +48,22 @@
 		"look": {
 			"type": "string",
 			"default": "links"
+		},
+		"ads": {
+			"type": "string",
+			"default": "source"
+		},
+		"adsEvery": {
+			"type": "number",
+			"default": 4
+		},
+		"adsCategory": {
+			"type": "string",
+			"default": ""
+		},
+		"adsSize": {
+			"type": "string",
+			"default": ""
 		}
 	},
 	"supports": {

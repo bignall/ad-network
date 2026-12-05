@@ -145,13 +145,26 @@
 		var slots = ( root || document ).querySelectorAll( '.adn-slot:not([data-adn-id])' );
 		var request = [];
 		var byId = {};
+		var refreshing = [];
+
+		// Source lists picked again replace their ad spots too: fill those once the new list is in.
+		Array.prototype.forEach.call( slots, function ( slot ) {
+			if ( slot.hasAttribute( 'data-adn-source' ) && stale( slot ) ) {
+				refreshing.push( slot );
+			}
+		} );
 
 		Array.prototype.forEach.call( slots, function ( slot ) {
+			if ( ! slot.hasAttribute( 'data-adn-source' ) && refreshing.some( function ( list ) {
+				return list.contains( slot );
+			} ) ) {
+				return;
+			}
 			var id = 's' + ( ++counter );
 			slot.setAttribute( 'data-adn-id', id );
 			var source = slot.getAttribute( 'data-adn-source' );
 			if ( source ) {
-				if ( stale( slot ) ) {
+				if ( refreshing.indexOf( slot ) >= 0 ) {
 					var args = {};
 					try {
 						args = JSON.parse( slot.getAttribute( 'data-adn-args' ) || '{}' );
@@ -178,21 +191,32 @@
 			return Promise.resolve();
 		}
 
-		return post( '/serve', { page: config.pageId || 0, slots: request }, true )
+		// Ads already on the page, so a later request doesn't repeat them.
+		var shown = Array.prototype.map.call( document.querySelectorAll( '.adn-slot[data-adn-ad]' ), function ( slot ) {
+			return parseInt( slot.getAttribute( 'data-adn-ad' ), 10 ) || 0;
+		} ).filter( Boolean );
+
+		return post( '/serve', { page: config.pageId || 0, slots: request, exclude: shown }, true )
 			.then( function ( data ) {
 				var ads = ( data && data.ads ) || {};
+				var lists = [];
 				Object.keys( byId ).forEach( function ( id ) {
 					if ( byId[ id ].hasAttribute( 'data-adn-source' ) ) {
 						// Keep the list from the page if the fresh pick didn't come back.
 						if ( ads[ id ] && ads[ id ].html ) {
 							fillSource( byId[ id ], ads[ id ] );
 						}
+						lists.push( byId[ id ] );
 					} else if ( ads[ id ] ) {
 						fill( byId[ id ], ads[ id ] );
 					} else {
 						byId[ id ].classList.add( 'adn-slot--empty' );
 					}
 				} );
+				// Ad spots inside the lists (new, or kept when the fresh pick failed).
+				return lists.length ? Promise.all( lists.map( function ( list ) {
+					return load( list );
+				} ) ) : null;
 			} )
 			.catch( function () {
 				Object.keys( byId ).forEach( function ( id ) {

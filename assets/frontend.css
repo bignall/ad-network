@@ -160,3 +160,17 @@
 	height: 100%;
 	object-fit: cover;
 }
+
+/* Ads mixed into content source lists. */
+.adn-list-ad {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.adn-list-ad:has(> .adn-slot--empty) {
+	display: none;
+}

@@ -59,7 +59,10 @@ slash (`acme/...`): keys without a slash belong to the sources made on the setti
 | `args( array $raw )` | the args the page passed (or the browser sent back) | the cleaned args: only the keys you expect, with safe values |
 
 Ad Network adds `look` to the cleaned args itself (`links`, `cards` or `excerpts`) when the
-page asked for one. Use it or ignore it.
+page asked for one. Use it or ignore it. It also handles `ads_every`, `ads_category` and
+`ads_size` (ads mixed into the list, 0.10.0+): after your render callback, it adds an ad item
+after every Nth `<li>` of the first `<ul>`/`<ol>` in your HTML. So draw the items as a list if
+you want ads between them; anything else is left as it is.
 
 ## Showing a source
 
@@ -193,5 +196,6 @@ out today's question).
 | `adn_source_spot( $key, $count = 6, $args = [] )` | 0.5.0 | The spot's HTML, or `''` |
 | `adn_source_pick( $key, $count = 6, $args = [] )` | 0.5.1 | The picked IDs only |
 | `[adn_slot source="" count="" look=""]` | 0.5.0 (`look` 0.8.0) | The spot from a shortcode |
+| `ads_every`, `ads_category`, `ads_size` (args / shortcode attributes) | 0.10.0 | Ads mixed into the list, replacing the source's settings |
 | `adn_random`, `adn_pool`, `adn_half_life`, `adn_order` (WP_Query args) | 0.6.0 / 0.7.0 | Random picks in post loops |
 | Query Loop block: *Random pick (Ad Network)* (stored as `query.adnRandom`) | 0.9.0 | Random picks in the block editor; lists sources with `'type' => 'posts'` |
