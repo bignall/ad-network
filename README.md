@@ -108,9 +108,9 @@ add_action( 'adn_register_sources', function () {
 	adn_register_source( 'acme/recent-posts', array(
 		'label'    => 'Recent posts (Acme)',
 		'items'    => fn ( int $pool, array $args ): array => ..., // Newest first: list of array( 'id' => 12, 'time' => 1765000000 ). $pool 0 = all.
-		'render'   => fn ( array $ids, array $args ): string => ..., // The whole list for the picked IDs, newest first.
+		'render'   => fn ( array $ids, array $args ): string => ..., // The whole list for the picked IDs, in the order given.
 		'args'     => fn ( array $raw ): array => ...,               // Optional: clean the args a page passes.
-		'defaults' => array( 'pool' => 50, 'half_life' => 7 ),       // Optional.
+		'defaults' => array( 'pool' => 50, 'half_life' => 7, 'order' => 'random' ), // Optional. order: random or newest.
 	) );
 } );
 
@@ -118,15 +118,16 @@ echo adn_source_spot( 'acme/recent-posts', 6, $args );  // '' when ads are off
 ```
 
 or `[adn_slot source="acme/recent-posts" count="6"]`. To build the markup yourself, for example in
-a page builder's loop, get just the picked IDs (newest first) with
+a page builder's loop, get just the picked IDs (in the order to show them) with
 `adn_source_pick( 'acme/recent-posts', 6, $args )` (0.5.1+). That pick happens on the server
 only, so a cached page keeps it.
 
 - **Settings:** Ads → Settings → Content sources has, per source, "pick from the newest N items"
   (or all of them) and a half-life in days: an item that many days old is half as likely to be
   picked as a new one. 0 gives every item the same chance.
-- **Picking:** weighted sampling without repeats (Efraimidis–Spirakis); the picked items are shown
-  newest first.
+- **Order:** the picked items are shown in random order (default), or newest first, set per
+  source under Content sources.
+- **Picking:** weighted sampling without repeats (Efraimidis–Spirakis), then a fair shuffle.
 - **Caches:** the server puts its pick in the page (good for search engines and visitors without
   JavaScript). If the page is more than a minute old when it loads (it came from a cache), the
   browser asks `/wp-json/adn/v1/serve` for a fresh pick; if that fails, the first pick stays.

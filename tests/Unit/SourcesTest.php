@@ -54,7 +54,7 @@ final class SourcesTest extends TestCase {
 		$sampler = new WeightedSample();
 		$recent  = 0;
 		for ( $i = 0; $i < 300; $i++ ) {
-			$picked = Sources::choose( $items, 5, 3.0, $sampler, $now );
+			$picked = Sources::choose( $items, 5, 3.0, $sampler, $now, Sources::ORDER_NEWEST );
 			$this->assertCount( 5, $picked );
 			$sorted = $picked;
 			sort( $sorted );
@@ -81,15 +81,46 @@ final class SourcesTest extends TestCase {
 	public function test_settings_are_cleaned_and_unregistered_sources_kept(): void {
 		$out = Sources::sanitizeSettings(
 			array(
-				'pulse-question/recent-answers' => array( 'pool' => '30', 'half_life' => '3.5' ),
+				'pulse-question/recent-answers' => array( 'pool' => '30', 'half_life' => '3.5', 'order' => 'newest' ),
 				'pulse-question/past-questions' => array( 'pool' => '30', 'all' => '1', 'half_life' => '-2' ),
-				'Bad Key!<x>'                   => array( 'pool' => '99999', 'half_life' => '1' ),
+				'Bad Key!<x>'                   => array( 'pool' => '99999', 'half_life' => '1', 'order' => 'sideways' ),
 			),
 			array( 'other/source' => array( 'pool' => 10, 'half_life' => 2 ) )
 		);
-		$this->assertSame( array( 'pool' => 10, 'half_life' => 2.0 ), $out['other/source'] );
-		$this->assertSame( array( 'pool' => 30, 'half_life' => 3.5 ), $out['pulse-question/recent-answers'] );
-		$this->assertSame( array( 'pool' => 0, 'half_life' => 0.0 ), $out['pulse-question/past-questions'] );
-		$this->assertSame( array( 'pool' => Sources::MAX_POOL, 'half_life' => 1.0 ), $out['badkeyx'] );
+		$this->assertSame( array( 'pool' => 10, 'half_life' => 2.0, 'order' => 'random' ), $out['other/source'] );
+		$this->assertSame( array( 'pool' => 30, 'half_life' => 3.5, 'order' => 'newest' ), $out['pulse-question/recent-answers'] );
+		$this->assertSame( array( 'pool' => 0, 'half_life' => 0.0, 'order' => 'random' ), $out['pulse-question/past-questions'] );
+		$this->assertSame( array( 'pool' => Sources::MAX_POOL, 'half_life' => 1.0, 'order' => 'random' ), $out['badkeyx'] );
+	}
+
+	public function test_random_order_mixes_ages(): void {
+		$now   = 1_800_000_000;
+		$items = array();
+		for ( $d = 0; $d < 10; $d++ ) {
+			$items[] = array( 'id' => $d, 'time' => $now - $d * DAY_IN_SECONDS );
+		}
+		$sampler = new WeightedSample();
+		$sorted  = 0;
+		$firsts  = array();
+		for ( $i = 0; $i < 600; $i++ ) {
+			$picked = Sources::choose( $items, 10, 0.0, $sampler, $now );
+			$copy   = $picked;
+			sort( $copy );
+			$this->assertSame( range( 0, 9 ), $copy, 'Same items, each once.' );
+			$sorted               += $copy === $picked ? 1 : 0;
+			$firsts[ $picked[0] ] = ( $firsts[ $picked[0] ] ?? 0 ) + 1;
+		}
+		$this->assertLessThan( 5, $sorted, 'Hardly ever newest first by chance.' );
+		$this->assertCount( 10, $firsts, 'Any item can come first.' );
+		$this->assertLessThan( 120, max( $firsts ), 'No item comes first far more than 1 in 10 times.' );
+	}
+
+	public function test_shuffle_uses_every_position(): void {
+		$sampler = new WeightedSample();
+		$seen    = array();
+		for ( $i = 0; $i < 2000; $i++ ) {
+			$seen[ implode( '', $sampler->shuffle( array( 'a', 'b', 'c' ) ) ) ] = true;
+		}
+		$this->assertCount( 6, $seen, 'All six orders of three items turn up.' );
 	}
 }

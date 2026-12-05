@@ -408,6 +408,13 @@ final class SettingsPage {
 						<?php esc_html_e( 'days old is half as likely to be picked as a brand-new one.', 'ad-network' ); ?>
 					</p>
 					<p class="description"><?php esc_html_e( 'Use 0 to make every item equally likely. Smaller numbers favour the newest items more strongly.', 'ad-network' ); ?></p>
+					<p>
+						<label for="<?php echo esc_attr( $id ); ?>-order"><?php esc_html_e( 'Show the picked items', 'ad-network' ); ?></label>
+						<select id="<?php echo esc_attr( $id ); ?>-order" name="<?php echo esc_attr( $store->field( 'sources', $key, 'order' ) ); ?>">
+							<option value="<?php echo esc_attr( Sources::ORDER_RANDOM ); ?>" <?php selected( Sources::ORDER_RANDOM, $config['order'] ); ?>><?php esc_html_e( 'in random order', 'ad-network' ); ?></option>
+							<option value="<?php echo esc_attr( Sources::ORDER_NEWEST ); ?>" <?php selected( Sources::ORDER_NEWEST, $config['order'] ); ?>><?php esc_html_e( 'newest first', 'ad-network' ); ?></option>
+						</select>
+					</p>
 					<?php
 				}
 			);
