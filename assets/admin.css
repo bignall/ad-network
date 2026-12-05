@@ -341,3 +341,16 @@
 	border: 1px solid #dcdcde;
 	margin-top: 10px;
 }
+
+/* Frequency caps */
+.adn-caps .adn-cap {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 8px;
+}
+
+.adn-cap-remove {
+	margin-left: 8px !important;
+}

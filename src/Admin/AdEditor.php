@@ -1,6 +1,6 @@
 <?php
 /**
- * The ad edit screen: its sizes (each an image or HTML), link and star rating.
+ * The ad edit screen: its sizes (each an image or HTML), link, star rating and frequency caps.
  *
  * @package AdNetwork
  */
@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace AdNetwork\Admin;
 
 use AdNetwork\Ads;
+use AdNetwork\Caps;
 use AdNetwork\App;
 use AdNetwork\Features;
 use AdNetwork\Integrations\LinkCloaker;
@@ -136,7 +137,56 @@ final class AdEditor {
 				</td>
 			</tr>
 		</table>
+
+		<?php $caps = Caps::get( $id ); ?>
+		<div class="adn-sizes-head">
+			<h3><?php esc_html_e( 'Frequency caps', 'ad-network' ); ?></h3>
+			<p class="description"><?php esc_html_e( 'How often one visitor may see this ad. A view is half the ad on screen for a second. Count across the whole ad, for each of its sizes, or for each version. With no caps, there\'s no limit. Counts are kept in the visitor\'s browser, so clearing browser data starts them again.', 'ad-network' ); ?></p>
+		</div>
+		<div class="adn-caps" id="adn-caps" data-next="<?php echo esc_attr( (string) count( $caps ) ); ?>">
+			<?php
+			foreach ( $caps as $index => $rule ) {
+				self::renderCap( (string) $index, $rule );
+			}
+			?>
+		</div>
+		<input type="hidden" name="adn[caps_sent]" value="1">
+		<p><button type="button" class="button" id="adn-cap-add"><?php esc_html_e( '+ Add a cap', 'ad-network' ); ?></button></p>
+		<template id="adn-cap-template">
+			<?php self::renderCap( '__i__', array( 'limit' => 3, 'period' => 'day', 'per' => Caps::PER_AD ) ); ?>
+		</template>
+
 		<p class="description"><?php esc_html_e( 'Publish the ad to put it in rotation. Switch it to Draft to pause it.', 'ad-network' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * One frequency cap: "At most [3] times per [day] [for the whole ad]".
+	 *
+	 * @param string                                       $index Position in the form ('__i__' in the template).
+	 * @param array{limit: int, period: string, per: string} $rule  The cap.
+	 */
+	private static function renderCap( string $index, array $rule ): void {
+		$name = 'adn[caps][' . $index . ']';
+		$id   = 'adn-cap-' . $index;
+		?>
+		<p class="adn-cap">
+			<label for="<?php echo esc_attr( $id ); ?>-limit"><?php esc_html_e( 'At most', 'ad-network' ); ?></label>
+			<input type="number" class="small-text" id="<?php echo esc_attr( $id ); ?>-limit" name="<?php echo esc_attr( $name ); ?>[limit]" min="1" max="<?php echo esc_attr( (string) Caps::MAX_LIMIT ); ?>" value="<?php echo esc_attr( (string) $rule['limit'] ); ?>">
+			<label for="<?php echo esc_attr( $id ); ?>-period"><?php esc_html_e( 'times per', 'ad-network' ); ?></label>
+			<select id="<?php echo esc_attr( $id ); ?>-period" name="<?php echo esc_attr( $name ); ?>[period]">
+				<?php foreach ( Caps::periodChoices() as $key => $label ) : ?>
+					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $rule['period'], $key ); ?>><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-per"><?php esc_html_e( 'Counted', 'ad-network' ); ?></label>
+			<select id="<?php echo esc_attr( $id ); ?>-per" name="<?php echo esc_attr( $name ); ?>[per]">
+				<?php foreach ( Caps::perChoices() as $key => $label ) : ?>
+					<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $rule['per'], $key ); ?>><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<button type="button" class="button-link button-link-delete adn-cap-remove"><?php esc_html_e( 'Remove', 'ad-network' ); ?></button>
+		</p>
 		<?php
 	}
 
@@ -319,6 +369,10 @@ final class AdEditor {
 		Ads::setMeta( $post_id, 'url', $url );
 
 		Ads::setMeta( $post_id, 'rating', Ads::clampRating( (int) ( $in['rating'] ?? Ads::DEFAULT_RATING ) ) );
+
+		if ( ! empty( $in['caps_sent'] ) ) {
+			Caps::set( $post_id, is_array( $in['caps'] ?? null ) ? $in['caps'] : array() );
+		}
 
 		if ( 'publish' === $post->post_status && ! Ads::isComplete( $post_id ) ) {
 			set_transient( 'adn_incomplete_' . get_current_user_id(), 1, MINUTE_IN_SECONDS );

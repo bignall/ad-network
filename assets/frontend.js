@@ -4,6 +4,10 @@
  * Pages are cached, so slots arrive empty. This script asks the server which ad goes in each
  * slot (one request per page), drops the ads in, and reports views (at least half the ad on
  * screen for one second) and clicks back using the signed token that came with each ad.
+ *
+ * Frequency caps: for ads that have them, views are also remembered in this browser
+ * (localStorage "adnSeen": ad ID => how long to keep them, and [time, size, version] per view)
+ * and sent with each request as ages in seconds, so the server can leave out ads seen enough.
  */
 ( function () {
 	'use strict';
@@ -41,6 +45,69 @@
 		} );
 	}
 
+	var SEEN_KEY = 'adnSeen';
+	var SEEN_MAX = 100; // Views kept per ad (the highest cap).
+
+	function readSeen() {
+		try {
+			var seen = JSON.parse( window.localStorage.getItem( SEEN_KEY ) || '{}' );
+			return seen && 'object' === typeof seen ? seen : {};
+		} catch ( e ) {
+			return {}; // Storage blocked or garbled: no caps for this visitor.
+		}
+	}
+
+	/** Drop views older than each ad's longest cap period. */
+	function pruneSeen( seen ) {
+		var now = Date.now();
+		Object.keys( seen ).forEach( function ( id ) {
+			var entry = seen[ id ];
+			var keep = entry && Array.isArray( entry.v ) ? entry.v.filter( function ( view ) {
+				return Array.isArray( view ) && now - view[ 0 ] < ( entry.w || 0 ) * 1000;
+			} ) : [];
+			if ( keep.length ) {
+				entry.v = keep.slice( -SEEN_MAX );
+			} else {
+				delete seen[ id ];
+			}
+		} );
+		return seen;
+	}
+
+	function rememberView( slot ) {
+		var seen = pruneSeen( readSeen() );
+		var id = slot.getAttribute( 'data-adn-ad' );
+		var entry = seen[ id ] || { w: 0, v: [] };
+		entry.w = slot.adnCap;
+		entry.v.push( [ Date.now(), slot.adnSize || '', slot.adnVersion || '' ] );
+		entry.v = entry.v.slice( -SEEN_MAX );
+		seen[ id ] = entry;
+		try {
+			window.localStorage.setItem( SEEN_KEY, JSON.stringify( seen ) );
+		} catch ( e ) {}
+	}
+
+	/** The views to send: ad ID => [age in seconds, size, version]. */
+	function seenForRequest() {
+		var seen = pruneSeen( readSeen() );
+		var now = Date.now();
+		var out = {};
+		Object.keys( seen ).forEach( function ( id ) {
+			out[ id ] = seen[ id ].v.map( function ( view ) {
+				return [ Math.max( 0, Math.round( ( now - view[ 0 ] ) / 1000 ) ), view[ 1 ], view[ 2 ] ];
+			} );
+		} );
+		return out;
+	}
+
+	/** A view: counted for the stats (with a token) and for the ad's caps. */
+	function viewed( slot ) {
+		report( slot.adnToken, 'view' );
+		if ( slot.adnCap ) {
+			rememberView( slot );
+		}
+	}
+
 	function report( token, event ) {
 		if ( ! token ) {
 			return;
@@ -68,7 +135,7 @@
 
 	function watchViews( slot ) {
 		if ( ! ( 'IntersectionObserver' in window ) ) {
-			report( slot.adnToken, 'view' );
+			viewed( slot );
 			return;
 		}
 		if ( ! observer ) {
@@ -80,7 +147,7 @@
 							el.adnTimer = setTimeout( function () {
 								if ( 'visible' === document.visibilityState ) {
 									observer.unobserve( el );
-									report( el.adnToken, 'view' );
+									viewed( el );
 								}
 								el.adnTimer = null;
 							}, VIEW_MS );
@@ -115,10 +182,15 @@
 			runScripts( box );
 		}
 		slot.adnToken = ad.token;
+		slot.adnCap = parseInt( ad.cap, 10 ) || 0;
+		slot.adnSize = ad.size || '';
+		slot.adnVersion = ad.version || '';
 		slot.setAttribute( 'data-adn-ad', String( ad.ad ) );
 		slot.classList.add( 'adn-slot--filled' );
-		if ( ad.token ) {
+		if ( ad.token || slot.adnCap ) {
 			watchViews( slot );
+		}
+		if ( ad.token ) {
 			watchClicks( slot );
 		}
 	}
@@ -196,7 +268,7 @@
 			return parseInt( slot.getAttribute( 'data-adn-ad' ), 10 ) || 0;
 		} ).filter( Boolean );
 
-		return post( '/serve', { page: config.pageId || 0, slots: request, exclude: shown }, true )
+		return post( '/serve', { page: config.pageId || 0, slots: request, exclude: shown, seen: seenForRequest() }, true )
 			.then( function ( data ) {
 				var ads = ( data && data.ads ) || {};
 				var lists = [];

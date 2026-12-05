@@ -20,8 +20,9 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 2.11 | Ads mixed into content source lists | Done (0.10.0) |
 | 2.12 | Sharing ads between sites: keys, ads feed, file export, import | Done (0.11.0) |
 | 2.13 | Connected sites: a synced copy of another site's ads, by category | Done (0.12.0) |
-| 2.14 | Ads in several sizes, each an image or HTML; several versions of one size | **Done (0.13.0, 0.13.1)** |
-| 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
+| 2.14 | Ads in several sizes, each an image or HTML; several versions of one size | Done (0.13.0, 0.13.1) |
+| 3.1 | Frequency caps per visitor: for the whole ad, each size or each version | **Done (0.14.0)** |
+| 3 | Popup and sticky placements, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
@@ -43,6 +44,15 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
   in several categories. An ad spot shows only the ads in its category.
 - **Rating.** Each ad has 1–5 stars. Ads are picked at random, weighted by stars: a 5-star ad comes
   up five times as often as a 1-star ad in the same spot. New ads start at 3 stars.
+- **Frequency caps.** Under **Frequency caps** in the ad editor, limit how often one visitor sees
+  an ad: up to 10 rules, each "at most N times per hour / day / week / month", counted for the
+  whole ad, for each of its sizes, or for each version. Periods are rolling ("per day" is the last
+  24 hours) and every rule must allow it. A view is half the ad on screen for a second. The loader
+  remembers views of capped ads in the visitor's browser (localStorage `adnSeen`: ad ID, time, size
+  and version id, kept only as long as the ad's longest period) and sends them to `/serve` as ages
+  in seconds; the server leaves out versions and ads that are used up. Nothing about visitors is
+  stored on the server and it works behind page caches; clearing browser data resets the counts.
+  Rules are stored in `_adn_caps` (see `src/Caps.php`) and travel with shared and synced ads.
 - **Sizes.** Standard IAB units (leaderboard 728×90, medium rectangle 300×250, half page 300×600,
   ...), plus **custom sizes** the admin adds under **Ads → Settings → Sizes** (name, width,
   height and type). The admin chooses which sizes the site uses; a new custom size starts on. Use a

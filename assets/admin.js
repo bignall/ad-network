@@ -63,6 +63,18 @@
 				$card.find( '.adn-size-key' ).trigger( 'focus' );
 		} );
 
+		// Frequency caps.
+		var $caps = $( '#adn-caps' );
+		$( '#adn-cap-add' ).on( 'click', function () {
+			var next = parseInt( $caps.attr( 'data-next' ), 10 ) || 0;
+			var $row = $( $( '#adn-cap-template' ).html().replace( /__i__/g, String( next ) ) );
+			$caps.attr( 'data-next', next + 1 ).append( $row );
+			$row.find( 'input' ).trigger( 'focus' );
+		} );
+		$caps.on( 'click', '.adn-cap-remove', function () {
+			$( this ).closest( '.adn-cap' ).remove();
+		} );
+
 		$list.on( 'click', '.adn-size-remove', function () {
 			var $card = $( this ).closest( '.adn-size-card' );
 			if ( 1 === $list.children( '.adn-size-card' ).length ) {

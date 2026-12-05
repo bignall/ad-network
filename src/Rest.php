@@ -3,7 +3,8 @@
  * REST API for the front-end loader.
  *
  *   GET  /wp-json/adn/v1/feed    This site's ads, for sites with a sharing key (header X-ADN-Key).
- *   POST /wp-json/adn/v1/serve   {"page":12,"slots":[{"id":"s1","placement":"header","category":"hero","size":"leaderboard"}]}
+ *   POST /wp-json/adn/v1/serve   {"page":12,"slots":[{"id":"s1","placement":"header","category":"hero","size":"leaderboard"}],
+ *                                "seen":{"23":[[3600,"leaderboard","c0"]]}}   (views of capped ads: age in seconds, size, version; see Caps)
  *   POST /wp-json/adn/v1/event   t={token}&e=view|click   (only with the tracking feature)
  *
  * Both are public: pages are cached for logged-out visitors, so there's no nonce to check. Event
@@ -55,6 +56,11 @@ final class Rest {
 						'type'    => 'integer',
 						'default' => 0,
 						'minimum' => 0,
+					),
+					'seen'    => array(
+						// The visitor's views of capped ads, from their browser (see Caps).
+						'type'    => 'object',
+						'default' => array(),
 					),
 					'exclude' => array(
 						// Ads already on the page (from an earlier request), so they aren't repeated.
@@ -128,7 +134,7 @@ final class Rest {
 	public static function serve( WP_REST_Request $request ): WP_REST_Response {
 		$page     = (int) $request['page'];
 		$track    = self::tracking();
-		$selector = new Selector( Ads::servable() );
+		$selector = new Selector( self::underCaps( Ads::servable(), Caps::views( $request['seen'] ) ) );
 		$used     = array_fill_keys( array_filter( array_map( 'absint', (array) $request['exclude'] ) ), true );
 		$out      = array();
 
@@ -184,6 +190,8 @@ final class Rest {
 					'token'      => $serve_id ? Tokens::issue( $serve_id, $ad_id ) : '',
 					'size'       => $pick['size'],
 					'version'    => $pick['creative'],
+					// Seconds the loader should remember views of this ad for its caps (0: none).
+					'cap'        => Caps::window( Caps::get( $ad_id ) ),
 					'thirdParty' => Ads::isThirdParty( $ad_id, $pick['creative'] ),
 				);
 				break;
@@ -193,6 +201,29 @@ final class Rest {
 		$response = new WP_REST_Response( array( 'ads' => (object) $out ) );
 		$response->header( 'Cache-Control', 'no-store, max-age=0' );
 		return $response;
+	}
+
+	/**
+	 * Servable ads without the versions the visitor has seen as often as the ad's caps allow, and
+	 * without ads that have none left.
+	 *
+	 * @param list<array<string, mixed>>                                   $ads   Servable ads.
+	 * @param array<int, list<array{age: int, size: string, version: string}>> $views Views by ad ID.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function underCaps( array $ads, array $views ): array {
+		$out = array();
+		foreach ( $ads as $ad ) {
+			if ( ! empty( $ad['caps'] ) && isset( $views[ $ad['id'] ] ) ) {
+				$ad['creatives'] = Caps::allowed( $ad['creatives'], $ad['caps'], $views[ $ad['id'] ] );
+				if ( ! $ad['creatives'] ) {
+					continue;
+				}
+				$ad['sizes'] = array_values( array_unique( array_column( $ad['creatives'], 'size' ) ) );
+			}
+			$out[] = $ad;
+		}
+		return $out;
 	}
 
 	public static function feed(): WP_REST_Response {
