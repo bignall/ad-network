@@ -18,8 +18,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 2.9 | Built-in looks, content sources in the Ad Spot block, developer guide | Done (0.8.0) |
 | 2.10 | Random pick on the Query Loop block | Done (0.9.0) |
 | 2.11 | Ads mixed into content source lists | Done (0.10.0) |
-| 2.12 | Sharing ads between sites: keys, ads feed, file export, import | **Done (0.11.0)** |
-| 2.13 | Connected sites: a synced copy of another site's ads, by category | Next (0.12.0) |
+| 2.12 | Sharing ads between sites: keys, ads feed, file export, import | Done (0.11.0) |
+| 2.13 | Connected sites: a synced copy of another site's ads, by category | **Done (0.12.0)** |
 | 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
@@ -222,7 +222,7 @@ shows the same kind of pick as a plain list of links (`post_type` and `category`
 
 ## Sharing ads between sites
 
-**Ads → Share & import** (administrators), built on WP Foundation's settings page: a **Share** tab and an **Import** tab. Its option (`adn_share`) is empty for now; connected sites will be kept there.
+**Ads → Share & import** (administrators), built on WP Foundation's settings page: a **Share** tab and an **Import** tab. Connected sites are saved in its option, `adn_share`.
 
 - **Share.** Make a key for each site you share with (it's shown once; only a hash is kept) and
   give that site your address and the key. **Revoke** stops one site without touching the others;
@@ -238,6 +238,31 @@ shows the same kind of pick as a plain list of links (`post_type` and `category`
   you can post unfiltered HTML. Otherwise their code is cleaned, and the import says so.
 - **Links.** Clicks go where they go on the sharing site (cloaked links included). Tracking data
   isn't shared.
+
+### Connected sites
+
+**Ads → Share & import → Connected sites** keeps a copy of another site's ads, up to date. Enter
+its address and the key it made for this site, and save: its ads are copied straight away, and
+its categories are listed so you can take **all of them** or **only some**.
+
+- **Syncing.** Every 15 minutes (WP-Cron, `adn_sync_connections`), when a connection is saved, and
+  with **Sync now** / **Sync all now**. New ads are added and published, changed ones updated, and
+  ones the other site removed (or that are no longer in a chosen category) deleted. Ads that
+  haven't changed are skipped (`_adn_import_hash`). Images are copied once and deleted when no
+  synced ad uses them.
+- **Mixing.** Synced ads are ordinary ads here, in the categories with the same slugs (made if
+  missing), so they take turns with this site's ads by rating. The Ads list marks them
+  **From {site}**, and their edit screen says where they come from.
+- **Local changes.** Pausing a synced ad (Draft) sticks. Edits made here last until the other site
+  changes the ad. Disconnecting a site deletes its ads here.
+- **Errors.** If a site can't be reached or refuses the key, its ads stay as they were and the tab
+  shows the error with the time of the last good sync.
+- **Loops.** A site's feed leaves out the ads it syncs from others (`_adn_connection`), and an
+  import skips ads that came from the importing site, so two sites can connect both ways.
+- **Scripts.** HTML ads keep scripts only if this site allows third-party ad code and whoever saved
+  the connection can post unfiltered HTML.
+
+Status (last sync, the other site's categories) is kept in the `adn_share_status` option.
 
 The feed is `GET /wp-json/adn/v1/feed` (or `/?rest_route=/adn/v1/feed`) with the key in an
 `X-ADN-Key` header or `Authorization: Bearer <key>`; without a valid key it answers 401. The
