@@ -2,6 +2,7 @@
 /**
  * REST API for the front-end loader.
  *
+ *   GET  /wp-json/adn/v1/feed    This site's ads, for sites with a sharing key (header X-ADN-Key).
  *   POST /wp-json/adn/v1/serve   {"page":12,"slots":[{"id":"s1","placement":"header","category":"hero","size":"leaderboard"}]}
  *   POST /wp-json/adn/v1/event   t={token}&e=view|click   (only with the tracking feature)
  *
@@ -81,6 +82,19 @@ final class Rest {
 						),
 					),
 				),
+			)
+		);
+
+		// This site's ads, for sites it shares them with (a key from Ads → Share & import).
+		register_rest_route(
+			self::NAMESPACE,
+			'/feed',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( self::class, 'feed' ),
+				'permission_callback' => static fn ( WP_REST_Request $request ): bool|\WP_Error => Sharing\Keys::verify( Sharing\Keys::fromRequest( $request ) )
+					? true
+					: new \WP_Error( 'adn_bad_key', __( 'This site needs a valid sharing key to share its ads.', 'ad-network' ), array( 'status' => 401 ) ),
 			)
 		);
 
@@ -174,6 +188,12 @@ final class Rest {
 		}
 
 		$response = new WP_REST_Response( array( 'ads' => (object) $out ) );
+		$response->header( 'Cache-Control', 'no-store, max-age=0' );
+		return $response;
+	}
+
+	public static function feed(): WP_REST_Response {
+		$response = new WP_REST_Response( Sharing\Feed::build() );
 		$response->header( 'Cache-Control', 'no-store, max-age=0' );
 		return $response;
 	}

@@ -1,0 +1,345 @@
+<?php
+/**
+ * Ads → Share & import.
+ *
+ * Share: keys that let another site read this site's ads (one per site, revocable), the feed's
+ * address, and "Download ads file" (images included) for a one-off copy.
+ *
+ * Import: from a downloaded ads file, or straight from another site with its address and a key it
+ * made. Importing again updates ads that came from the same site instead of adding copies.
+ *
+ * @package AdNetwork
+ */
+
+declare(strict_types=1);
+
+namespace AdNetwork\Admin;
+
+use AdNetwork\Ads;
+use AdNetwork\App;
+use AdNetwork\Sharing\Feed;
+use AdNetwork\Sharing\Importer;
+use AdNetwork\Sharing\Keys;
+
+final class SharePage {
+
+	public const SLUG       = 'adn-share';
+	public const CAPABILITY = 'manage_options';
+
+	/** Seconds a one-off message (a new key, an import's result) waits to be shown. */
+	private const NOTICE_SECONDS = 5 * MINUTE_IN_SECONDS;
+
+	public static function init(): void {
+		add_action( 'admin_menu', array( self::class, 'menu' ) );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
+		add_action( 'admin_post_adn_share_key', array( self::class, 'createKey' ) );
+		add_action( 'admin_post_adn_share_revoke', array( self::class, 'revokeKey' ) );
+		add_action( 'admin_post_adn_share_download', array( self::class, 'download' ) );
+		add_action( 'admin_post_adn_share_import', array( self::class, 'import' ) );
+	}
+
+	public static function url(): string {
+		return admin_url( 'edit.php?post_type=' . Ads::POST_TYPE . '&page=' . self::SLUG );
+	}
+
+	public static function menu(): void {
+		add_submenu_page( 'edit.php?post_type=' . Ads::POST_TYPE, __( 'Share & import ads', 'ad-network' ), __( 'Share & import', 'ad-network' ), self::CAPABILITY, self::SLUG, array( self::class, 'render' ) );
+	}
+
+	public static function assets( string $hook ): void {
+		if ( str_ends_with( $hook, '_page_' . self::SLUG ) ) {
+			wp_enqueue_style( 'adn-admin', App::url( 'assets/admin.css' ), array(), App::version() );
+		}
+	}
+
+	/** The address another site reads the feed from. */
+	public static function feedUrl(): string {
+		return rest_url( 'adn/v1/feed' );
+	}
+
+	public static function render(): void {
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			return;
+		}
+		$notice = self::takeNotice();
+		$keys   = Keys::all();
+		$count  = count( Feed::build()['ads'] );
+		?>
+		<div class="wrap adn-share">
+			<h1><?php esc_html_e( 'Share & import ads', 'ad-network' ); ?></h1>
+
+			<?php self::renderNotice( $notice ); ?>
+
+			<h2><?php esc_html_e( 'Share this site\'s ads', 'ad-network' ); ?></h2>
+			<p>
+				<?php
+				printf(
+					/* translators: %d: number of ads */
+					esc_html( _n( 'Another site can import this site\'s %d ready, published ad.', 'Another site can import this site\'s %d ready, published ads.', $count, 'ad-network' ) ),
+					(int) $count
+				);
+				?>
+				<?php esc_html_e( 'Give it this site\'s address and a key made for it. Clicks on shared ads go to the same links they use here.', 'ad-network' ); ?>
+			</p>
+			<p>
+				<strong><?php esc_html_e( 'This site\'s address:', 'ad-network' ); ?></strong>
+				<code><?php echo esc_html( home_url( '/' ) ); ?></code>
+				<br><span class="description">
+					<?php
+					/* translators: %s: feed URL */
+					printf( esc_html__( 'Its ads feed is %s (it needs a key).', 'ad-network' ), '<code>' . esc_html( self::feedUrl() ) . '</code>' );
+					?>
+				</span>
+			</p>
+
+			<h3><?php esc_html_e( 'Sharing keys', 'ad-network' ); ?></h3>
+			<?php if ( $keys ) : ?>
+				<table class="widefat striped adn-share-keys">
+					<thead><tr>
+						<th><?php esc_html_e( 'Site', 'ad-network' ); ?></th>
+						<th><?php esc_html_e( 'Made', 'ad-network' ); ?></th>
+						<th><?php esc_html_e( 'Last used', 'ad-network' ); ?></th>
+						<th><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'ad-network' ); ?></span></th>
+					</tr></thead>
+					<tbody>
+					<?php foreach ( $keys as $key ) : ?>
+						<tr>
+							<td><?php echo esc_html( (string) $key['label'] ); ?></td>
+							<td><?php echo esc_html( self::date( (int) $key['created'] ) ); ?></td>
+							<td><?php echo $key['used'] ? esc_html( self::date( (int) $key['used'] ) ) : esc_html__( 'Not yet', 'ad-network' ); ?></td>
+							<td>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm(<?php echo esc_attr( (string) wp_json_encode( __( 'Revoke this key? The site using it will no longer get this site\'s ads.', 'ad-network' ) ) ); ?>);">
+									<input type="hidden" name="action" value="adn_share_revoke">
+									<input type="hidden" name="key_id" value="<?php echo esc_attr( (string) $key['id'] ); ?>">
+									<?php wp_nonce_field( 'adn_share_revoke' ); ?>
+									<button type="submit" class="button-link button-link-delete"><?php esc_html_e( 'Revoke', 'ad-network' ); ?></button>
+								</form>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php else : ?>
+				<p><?php esc_html_e( 'No keys yet. Make one for each site you share with, so you can stop sharing with one without affecting the others.', 'ad-network' ); ?></p>
+			<?php endif; ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="adn-share-new-key">
+				<input type="hidden" name="action" value="adn_share_key">
+				<?php wp_nonce_field( 'adn_share_key' ); ?>
+				<p>
+					<label for="adn-key-label"><?php esc_html_e( 'Make a key for', 'ad-network' ); ?></label>
+					<input type="text" id="adn-key-label" name="label" class="regular-text" placeholder="<?php esc_attr_e( 'e.g. pulsequestion.com', 'ad-network' ); ?>" required>
+					<?php submit_button( __( 'Make key', 'ad-network' ), 'secondary', 'submit', false ); ?>
+				</p>
+			</form>
+
+			<h3><?php esc_html_e( 'Ads file', 'ad-network' ); ?></h3>
+			<p><?php esc_html_e( 'A file with all of this site\'s ready, published ads and their images, to import into another site by hand.', 'ad-network' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="adn_share_download">
+				<?php wp_nonce_field( 'adn_share_download' ); ?>
+				<?php submit_button( __( 'Download ads file', 'ad-network' ), 'secondary', 'submit', false ); ?>
+			</form>
+
+			<hr>
+
+			<h2><?php esc_html_e( 'Import ads', 'ad-network' ); ?></h2>
+			<p><?php esc_html_e( 'Copy another site\'s ads into this one. Their images are copied into the media library, missing categories and sizes are added, and importing again updates the ads instead of adding copies.', 'ad-network' ); ?></p>
+
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data">
+				<input type="hidden" name="action" value="adn_share_import">
+				<?php wp_nonce_field( 'adn_share_import' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'From', 'ad-network' ); ?></th>
+						<td>
+							<fieldset>
+								<label><input type="radio" name="from" value="site" checked> <?php esc_html_e( 'Another site', 'ad-network' ); ?></label><br>
+								<label><input type="radio" name="from" value="file"> <?php esc_html_e( 'An ads file', 'ad-network' ); ?></label>
+							</fieldset>
+						</td>
+					</tr>
+					<tr class="adn-from-site">
+						<th scope="row"><label for="adn-import-site"><?php esc_html_e( 'Site address', 'ad-network' ); ?></label></th>
+						<td><input type="url" id="adn-import-site" name="site" class="regular-text" placeholder="https://example.com"></td>
+					</tr>
+					<tr class="adn-from-site">
+						<th scope="row"><label for="adn-import-key"><?php esc_html_e( 'Key', 'ad-network' ); ?></label></th>
+						<td>
+							<input type="password" id="adn-import-key" name="key" class="regular-text" autocomplete="off">
+							<p class="description"><?php esc_html_e( 'Made on the other site, under Ads → Share & import.', 'ad-network' ); ?></p>
+						</td>
+					</tr>
+					<tr class="adn-from-file">
+						<th scope="row"><label for="adn-import-file"><?php esc_html_e( 'Ads file', 'ad-network' ); ?></label></th>
+						<td><input type="file" id="adn-import-file" name="file" accept=".json,application/json"></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'New ads', 'ad-network' ); ?></th>
+						<td>
+							<label><input type="radio" name="publish" value="1" checked> <?php esc_html_e( 'Publish them, so they start showing', 'ad-network' ); ?></label><br>
+							<label><input type="radio" name="publish" value="0"> <?php esc_html_e( 'Save them as drafts, to look over first', 'ad-network' ); ?></label>
+						</td>
+					</tr>
+				</table>
+				<?php submit_button( __( 'Import ads', 'ad-network' ) ); ?>
+			</form>
+			<style>
+				.adn-share form:has([name=from][value=site]:checked) .adn-from-file,
+				.adn-share form:has([name=from][value=file]:checked) .adn-from-site { display: none; }
+				.adn-share-keys { max-width: 760px; }
+				.adn-share-keys form { margin: 0; }
+				.adn-share-new-key label { margin-right: 6px; }
+				.adn-share-key-once code { font-size: 14px; padding: 4px 8px; user-select: all; }
+			</style>
+		</div>
+		<?php
+	}
+
+	public static function createKey(): void {
+		self::check( 'adn_share_key' );
+		$label = sanitize_text_field( wp_unslash( (string) ( $_POST['label'] ?? '' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		$key   = Keys::create( $label );
+		self::back( array( 'key' => $key, 'label' => $label ) );
+	}
+
+	public static function revokeKey(): void {
+		self::check( 'adn_share_revoke' );
+		Keys::revoke( sanitize_key( wp_unslash( (string) ( $_POST['key_id'] ?? '' ) ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		self::back( array( 'message' => __( 'Key revoked.', 'ad-network' ) ) );
+	}
+
+	public static function download(): void {
+		self::check( 'adn_share_download' );
+		$name = sanitize_file_name( Feed::siteId() ) . '-ads-' . gmdate( 'Y-m-d' ) . '.json';
+		nocache_headers();
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="' . $name . '"' );
+		echo wp_json_encode( Feed::build( true ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ); // phpcs:ignore WordPress.Security.EscapeOutput
+		exit;
+	}
+
+	public static function import(): void {
+		self::check( 'adn_share_import' );
+		// phpcs:disable WordPress.Security.NonceVerification
+		$from    = 'file' === ( $_POST['from'] ?? '' ) ? 'file' : 'site';
+		$publish = '0' !== (string) ( $_POST['publish'] ?? '1' );
+		if ( 'file' === $from ) {
+			$file = $_FILES['file'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+			if ( ! is_array( $file ) || UPLOAD_ERR_OK !== (int) ( $file['error'] ?? UPLOAD_ERR_NO_FILE ) || ! is_uploaded_file( (string) $file['tmp_name'] ) ) {
+				self::back( array( 'error' => __( 'Choose an ads file to import.', 'ad-network' ) ) );
+			}
+			if ( (int) $file['size'] > Importer::MAX_BYTES ) {
+				self::back( array( 'error' => __( 'That file is too big.', 'ad-network' ) ) );
+			}
+			$feed = Importer::parse( (string) file_get_contents( (string) $file['tmp_name'] ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		} else {
+			$feed = Importer::fetch( esc_url_raw( wp_unslash( (string) ( $_POST['site'] ?? '' ) ) ), sanitize_text_field( wp_unslash( (string) ( $_POST['key'] ?? '' ) ) ) );
+		}
+		// phpcs:enable
+		if ( is_wp_error( $feed ) ) {
+			self::back( array( 'error' => $feed->get_error_message() ) );
+		}
+		$result = Importer::import( $feed, array( 'publish' => $publish ) );
+		self::back(
+			array(
+				'result' => $result,
+				'site'   => sanitize_text_field( (string) ( $feed['site']['name'] ?? '' ) ),
+			)
+		);
+	}
+
+	/**
+	 * @param array<string, mixed>|null $notice From takeNotice().
+	 */
+	private static function renderNotice( ?array $notice ): void {
+		if ( ! $notice ) {
+			return;
+		}
+		if ( ! empty( $notice['key'] ) ) {
+			?>
+			<div class="notice notice-success adn-share-key-once">
+				<p>
+					<?php
+					/* translators: %s: site name */
+					printf( esc_html__( 'Key made for %s. Copy it now: it won\'t be shown again.', 'ad-network' ), '<strong>' . esc_html( (string) $notice['label'] ) . '</strong>' );
+					?>
+				</p>
+				<p><code><?php echo esc_html( (string) $notice['key'] ); ?></code></p>
+				<p class="description"><?php esc_html_e( 'On the other site, go to Ads → Share & import and enter this site\'s address and this key.', 'ad-network' ); ?></p>
+			</div>
+			<?php
+			return;
+		}
+		if ( ! empty( $notice['error'] ) ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( (string) $notice['error'] ) . '</p></div>';
+			return;
+		}
+		if ( ! empty( $notice['message'] ) ) {
+			echo '<div class="notice notice-success"><p>' . esc_html( (string) $notice['message'] ) . '</p></div>';
+			return;
+		}
+		$r = (array) ( $notice['result'] ?? array() );
+		$parts = array(
+			/* translators: %d: number of ads */
+			sprintf( _n( '%d ad added', '%d ads added', (int) $r['created'], 'ad-network' ), (int) $r['created'] ),
+			/* translators: %d: number of ads */
+			sprintf( _n( '%d updated', '%d updated', (int) $r['updated'], 'ad-network' ), (int) $r['updated'] ),
+		);
+		if ( (int) $r['skipped'] ) {
+			/* translators: %d: number of ads */
+			$parts[] = sprintf( _n( '%d skipped', '%d skipped', (int) $r['skipped'], 'ad-network' ), (int) $r['skipped'] );
+		}
+		$from = '' !== (string) ( $notice['site'] ?? '' )
+			/* translators: 1: site name, 2: what was imported */
+			? sprintf( __( 'Imported from %1$s: %2$s.', 'ad-network' ), (string) $notice['site'], implode( ', ', $parts ) )
+			/* translators: %s: what was imported */
+			: sprintf( __( 'Imported: %s.', 'ad-network' ), implode( ', ', $parts ) );
+		$class = $r['errors'] ? 'notice-warning' : 'notice-success';
+		echo '<div class="notice ' . esc_attr( $class ) . '"><p>' . esc_html( $from ) . ' <a href="' . esc_url( admin_url( 'edit.php?post_type=' . Ads::POST_TYPE ) ) . '">' . esc_html__( 'See ads', 'ad-network' ) . '</a></p>';
+		if ( $r['errors'] ) {
+			echo '<ul style="list-style:disc;margin-left:2em">';
+			foreach ( array_slice( (array) $r['errors'], 0, 50 ) as $error ) {
+				echo '<li>' . esc_html( (string) $error ) . '</li>';
+			}
+			echo '</ul>';
+		}
+		echo '</div>';
+	}
+
+	private static function date( int $time ): string {
+		return wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $time ) ?: '';
+	}
+
+	private static function check( string $action ): void {
+		if ( ! current_user_can( self::CAPABILITY ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'ad-network' ), 403 );
+		}
+		check_admin_referer( $action );
+	}
+
+	/**
+	 * Back to the page, with a message for it.
+	 *
+	 * @param array<string, mixed> $notice Message.
+	 * @return never
+	 */
+	private static function back( array $notice ): void {
+		set_transient( self::noticeKey(), $notice, self::NOTICE_SECONDS );
+		wp_safe_redirect( self::url() );
+		exit;
+	}
+
+	/** @return array<string, mixed>|null */
+	private static function takeNotice(): ?array {
+		$notice = get_transient( self::noticeKey() );
+		if ( false === $notice ) {
+			return null;
+		}
+		delete_transient( self::noticeKey() );
+		return is_array( $notice ) ? $notice : null;
+	}
+
+	private static function noticeKey(): string {
+		return 'adn_share_notice_' . get_current_user_id();
+	}
+}
