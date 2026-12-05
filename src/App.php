@@ -46,7 +46,7 @@ final class App {
 			Admin\AdEditor::init();
 			Admin\AdList::init();
 			Admin\SettingsPage::init( $plugin );
-			Admin\SharePage::init();
+			Admin\SharePage::init( $plugin );
 			if ( Features::on( Features::STATS ) ) {
 				Admin\StatsPage::init();
 			}

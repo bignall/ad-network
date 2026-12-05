@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.11.1
+Stable tag: 0.11.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,10 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.11.2 =
+* Ads → Share & import has a new look, matching Ads → Settings: a Share tab and an Import tab.
+* Browsers and password managers can no longer fill in the import's site address or key.
 
 = 0.11.1 =
 * Fixed: importing an ads file could do nothing when the browser filled in the hidden site address (for example with a saved username).
