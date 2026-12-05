@@ -55,7 +55,10 @@ final class Bootstrap {
 			->settings( Settings::store() )
 			->postTypes( Ads::POST_TYPE )
 			->taxonomies( Ads::TAXONOMY )
-			->task( new Tasks\CleanupTask() );
+			->task( new Tasks\CleanupTask() )
+			// Connected sites' ads are synced every 15 minutes (nothing to do without connections).
+			->cronSchedule( Sharing\Connections::SCHEDULE, Sharing\Connections::INTERVAL, 'Every 15 minutes (Ad Network)' )
+			->cron( Sharing\Connections::HOOK, Sharing\Connections::SCHEDULE );
 
 		// Optional features (see Features) only create tables and cron jobs when they're on.
 		if ( Features::on( Features::TRACKING ) ) {

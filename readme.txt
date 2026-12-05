@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.11.2
+Stable tag: 0.12.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,10 +19,15 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Automatic header, footer, in-content and sidebar placements, with a separate size for phones.
 * Random rotation that works with page caches; the same ad never shows twice on a page.
 * Random posts in any post loop: turn on Random pick in a Query Loop block, or add adn_random = true to an Etch WP Query loop (or any WP_Query) and it shows a random pick of its posts, newer ones more likely.
-* Share ads between your sites: download an ads file, or let another site import them straight from this one with a key you can revoke.
+* Share ads between your sites: connect another site to keep a copy of its ads up to date (every 15 minutes, from the categories you choose), import them once, or download an ads file. Each site you share with gets a key you can revoke.
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.12.0 =
+* Connected sites (Ads → Share & import): keep a copy of another site's ads, synced every 15 minutes and with Sync now. Take all its categories or only some; its ads take turns with yours in the categories with the same names, by rating.
+* Synced ads are marked "From {site}" in the Ads list. Pausing one sticks; disconnecting a site removes its ads.
+* Fixed: importing again could switch published ads to drafts.
 
 = 0.11.2 =
 * Ads → Share & import has a new look, matching Ads → Settings: a Share tab and an Import tab.

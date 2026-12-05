@@ -32,6 +32,7 @@ final class App {
 		Serving\Shortcode::init();
 		Serving\Block::init();
 		Serving\QueryLoop::init();
+		Sharing\Connections::init();
 		Serving\Widget::init();
 
 		// Optional features: built, but off unless turned on (see Features).

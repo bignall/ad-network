@@ -25,8 +25,10 @@ use AdNetwork\Sizes;
 final class Importer {
 
 	/** Meta keys on imported ads. */
-	public const META_UID   = '_adn_import_uid';
-	public const META_IMAGE = '_adn_import_image';
+	public const META_UID        = '_adn_import_uid';
+	public const META_IMAGE      = '_adn_import_image';
+	public const META_HASH       = '_adn_import_hash';
+	public const META_CONNECTION = '_adn_connection';
 
 	/** Seconds to wait for another site. */
 	private const TIMEOUT = 20;
@@ -111,25 +113,39 @@ final class Importer {
 	/**
 	 * Import a feed.
 	 *
+	 * Ads that come from this site (its own ads, shared back) are left out.
+	 *
 	 * @param array<string, mixed> $feed    From parse() or fetch().
 	 * @param array<string, mixed> $options publish (bool): publish new ads (else drafts).
-	 * @return array{created: int, updated: int, skipped: int, errors: list<string>}
+	 *                                      connection (string): the connected site they're synced from.
+	 *                                      categories (list<string>|null): only ads in these categories,
+	 *                                      and only these categories on them; null for all.
+	 *                                      allow_active (bool): keep scripts in HTML ads (default: if
+	 *                                      the site allows them and the current user may post them).
+	 * @return array{created: int, updated: int, unchanged: int, skipped: int, errors: list<string>, uids: list<string>}
 	 */
 	public static function import( array $feed, array $options = array() ): array {
-		$result  = array(
-			'created' => 0,
-			'updated' => 0,
-			'skipped' => 0,
-			'errors'  => array(),
+		$result     = array(
+			'created'   => 0,
+			'updated'   => 0,
+			'unchanged' => 0,
+			'skipped'   => 0,
+			'errors'    => array(),
+			'uids'      => array(),
 		);
-		$publish = ! isset( $options['publish'] ) || (bool) $options['publish'];
+		$publish    = ! isset( $options['publish'] ) || (bool) $options['publish'];
+		$connection = sanitize_key( (string) ( $options['connection'] ?? '' ) );
+		$only       = isset( $options['categories'] ) && is_array( $options['categories'] ) ? array_map( 'strval', $options['categories'] ) : null;
+		$own        = Feed::siteId() . ':';
 		$names   = array();
 		foreach ( (array) ( $feed['categories'] ?? array() ) as $category ) {
 			if ( is_array( $category ) && ! empty( $category['slug'] ) ) {
 				$names[ sanitize_title( (string) $category['slug'] ) ] = sanitize_text_field( (string) ( $category['name'] ?? $category['slug'] ) );
 			}
 		}
-		$active = Settings::scriptsAllowed() && current_user_can( 'unfiltered_html' );
+		$active = isset( $options['allow_active'] )
+			? Settings::scriptsAllowed() && (bool) $options['allow_active']
+			: Settings::scriptsAllowed() && current_user_can( 'unfiltered_html' );
 
 		foreach ( (array) $feed['ads'] as $raw ) {
 			if ( ! is_array( $raw ) ) {
@@ -144,6 +160,22 @@ final class Importer {
 				$result['errors'][] = sprintf( __( '%s: incomplete, skipped.', 'ad-network' ), $label );
 				continue;
 			}
+			if ( str_starts_with( $ad['uid'], $own ) ) {
+				continue; // One of this site's own ads.
+			}
+			if ( null !== $only ) {
+				$ad['categories'] = array_values( array_intersect( $ad['categories'], $only ) );
+				if ( ! $ad['categories'] ) {
+					continue; // Not in a chosen category.
+				}
+			}
+			$result['uids'][] = $ad['uid'];
+			$existing         = self::findByUid( $ad['uid'] );
+			$hash             = md5( (string) wp_json_encode( array( $label, $ad, $connection, $active ) ) );
+			if ( $existing && get_post_meta( $existing, self::META_HASH, true ) === $hash && Ads::isComplete( $existing ) ) {
+				++$result['unchanged'];
+				continue;
+			}
 			$size = self::size( $ad['size'] );
 			if ( '' === $size ) {
 				++$result['skipped'];
@@ -152,17 +184,18 @@ final class Importer {
 				continue;
 			}
 
-			$existing = self::findByUid( $ad['uid'] );
-			$postarr  = array(
+			$postarr = array(
 				'post_type'  => Ads::POST_TYPE,
 				'post_title' => $label,
 			);
 			if ( $existing ) {
+				// wp_update_post keeps what isn't given, such as the status (a paused ad stays paused).
 				$postarr['ID'] = $existing;
+				$id            = wp_update_post( wp_slash( $postarr ), true );
 			} else {
 				$postarr['post_status'] = $publish ? 'publish' : 'draft';
+				$id                     = wp_insert_post( wp_slash( $postarr ), true );
 			}
-			$id = wp_insert_post( wp_slash( $postarr ), true );
 			if ( is_wp_error( $id ) ) {
 				++$result['skipped'];
 				$result['errors'][] = $label . ': ' . $id->get_error_message();
@@ -180,7 +213,7 @@ final class Importer {
 					$result['errors'][] = sprintf( __( '%s: its ad code was cleaned, since this site doesn\'t allow third-party ad code (Ads → Settings → General).', 'ad-network' ), $label );
 				}
 			} else {
-				$image = self::image( $ad['image'], $id );
+				$image = self::image( $ad['image'], $id, $connection );
 				if ( is_wp_error( $image ) ) {
 					if ( ! $existing ) {
 						wp_delete_post( $id, true );
@@ -197,6 +230,10 @@ final class Importer {
 			Ads::setMeta( $id, 'url', $ad['url'] );
 			Ads::setMeta( $id, 'rating', $ad['rating'] );
 			update_post_meta( $id, self::META_UID, $ad['uid'] );
+			update_post_meta( $id, self::META_HASH, $hash );
+			if ( '' !== $connection ) {
+				update_post_meta( $id, self::META_CONNECTION, $connection );
+			}
 
 			$terms = array();
 			foreach ( $ad['categories'] as $slug ) {
@@ -333,7 +370,7 @@ final class Importer {
 	 * @param array{url: string, alt: string, name: string, data: string} $image Image.
 	 * @return int|\WP_Error Attachment ID.
 	 */
-	private static function image( array $image, int $ad_id ) {
+	private static function image( array $image, int $ad_id, string $connection = '' ) {
 		$data   = '' !== $image['data'] ? base64_decode( $image['data'], true ) : false; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
 		$source = false !== $data ? 'sha1:' . sha1( $data ) : $image['url'];
 		$reuse  = get_posts(
@@ -384,6 +421,9 @@ final class Importer {
 			return $id;
 		}
 		update_post_meta( (int) $id, self::META_IMAGE, $source );
+		if ( '' !== $connection ) {
+			update_post_meta( (int) $id, self::META_CONNECTION, $connection );
+		}
 		if ( '' !== $image['alt'] ) {
 			update_post_meta( (int) $id, '_wp_attachment_image_alt', $image['alt'] );
 		}

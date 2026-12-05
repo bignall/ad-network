@@ -1,6 +1,9 @@
 <?php
 /**
- * Ads → Share & import.
+ * Ads → Share & import, on WP Foundation's settings page.
+ *
+ * Connected sites (saved with the Save button, see Sharing\Connections): other sites whose ads are
+ * kept here as a synced copy, by category, with Sync now.
  *
  * Share: keys that let another site read this site's ads (one per site, revocable), the feed's
  * address, and "Download ads file" (images included) for a one-off copy.
@@ -16,12 +19,12 @@ declare(strict_types=1);
 namespace AdNetwork\Admin;
 
 use AdNetwork\Ads;
+use AdNetwork\Sharing\Connections;
 use AdNetwork\Sharing\Feed;
 use AdNetwork\Sharing\Importer;
 use AdNetwork\Sharing\Keys;
 use AdNetwork\Vendor\Bignall\WPFoundation\Plugin;
 use AdNetwork\Vendor\Bignall\WPFoundation\Settings\Fields;
-use AdNetwork\Vendor\Bignall\WPFoundation\Settings\Settings as Store;
 use AdNetwork\Vendor\Bignall\WPFoundation\Settings\SettingsPage as Page;
 
 final class SharePage {
@@ -29,23 +32,20 @@ final class SharePage {
 	public const SLUG       = 'adn-share';
 	public const CAPABILITY = 'manage_options';
 
-	/** The page's own option. Empty for now; connected sites will be kept here. */
-	public const OPTION = 'adn_share';
-
 	/** Tabs. */
-	public const TAB_SHARE  = 'adn-share-out';
-	public const TAB_IMPORT = 'adn-share-import';
+	public const TAB_CONNECTIONS = 'adn-share-connections';
+	public const TAB_SHARE       = 'adn-share-out';
+	public const TAB_IMPORT      = 'adn-share-import';
 
 	/** Forms the fields inside the tabs belong to (through their form attribute). */
 	private const FORM_KEY      = 'adn-share-key-form';
 	private const FORM_REVOKE   = 'adn-share-revoke-form';
 	private const FORM_DOWNLOAD = 'adn-share-download-form';
 	private const FORM_IMPORT   = 'adn-share-import-form';
+	private const FORM_SYNC     = 'adn-share-sync-form';
 
 	/** Seconds a one-off message (a new key, an import's result) waits to be shown. */
 	private const NOTICE_SECONDS = 5 * MINUTE_IN_SECONDS;
-
-	private static ?Store $store = null;
 
 	public static function init( Plugin $plugin ): void {
 		// Built on init, not while plugins load, so its labels can be translated.
@@ -54,20 +54,15 @@ final class SharePage {
 		add_action( 'admin_post_adn_share_revoke', array( self::class, 'revokeKey' ) );
 		add_action( 'admin_post_adn_share_download', array( self::class, 'download' ) );
 		add_action( 'admin_post_adn_share_import', array( self::class, 'import' ) );
-	}
-
-	public static function store(): Store {
-		if ( null === self::$store ) {
-			self::$store = new Store( self::OPTION, array(), null, 'adn-share' );
-		}
-		return self::$store;
+		add_action( 'admin_post_adn_share_sync', array( self::class, 'syncNow' ) );
 	}
 
 	public static function page(): Page {
-		return ( new Page( self::store(), self::SLUG, __( 'Share & import ads', 'ad-network' ) ) )
+		return ( new Page( Connections::store(), self::SLUG, __( 'Share & import ads', 'ad-network' ) ) )
 			->parent( 'edit.php?post_type=' . Ads::POST_TYPE, __( 'Share & import', 'ad-network' ) )
 			->capability( self::CAPABILITY )
 			->before( array( self::class, 'before' ) )
+			->tab( self::TAB_CONNECTIONS, __( 'Connected sites', 'ad-network' ), array( self::class, 'connectionsTab' ) )
 			->tab( self::TAB_SHARE, __( 'Share', 'ad-network' ), array( self::class, 'shareTab' ), __( 'Share this site\'s ads', 'ad-network' ) )
 			->tab( self::TAB_IMPORT, __( 'Import', 'ad-network' ), array( self::class, 'importTab' ), __( 'Import ads', 'ad-network' ) )
 			->after( array( self::class, 'forms' ) );
@@ -86,11 +81,204 @@ final class SharePage {
 	/** Messages from the last action, above the tabs. */
 	public static function before(): void {
 		self::renderNotice( self::takeNotice() );
-		// Nothing on this page is saved with the Save button yet: each part has its own button.
-		echo '<style>#' . esc_attr( sanitize_html_class( self::OPTION ) ) . '-form .wpf-settings__bar { display: none; }'
+		// Only Connected sites is saved with the Save button; the other tabs have their own buttons.
+		$form = '#' . sanitize_html_class( Connections::OPTION ) . '-form';
+		echo '<style>' . esc_html( $form ) . ':has(#' . esc_html( self::TAB_SHARE ) . ':not([hidden])) .wpf-settings__bar, ' . esc_html( $form ) . ':has(#' . esc_html( self::TAB_IMPORT ) . ':not([hidden])) .wpf-settings__bar { display: none; }'
+			. ' .adn-conn-list { margin: 6px 0 0 24px; display: grid; gap: 4px; } .adn-conn-cats fieldset:has([value=all]:checked) .adn-conn-list { opacity: .5; pointer-events: none; }'
+			. ' .adn-conn-remove { margin-left: 12px; }'
 			. ' .adn-share-keys { max-width: 760px; } .form-table .adn-share-keys th, .form-table .adn-share-keys td { display: table-cell; width: auto; padding: 8px 10px; vertical-align: middle; }'
 			. ' .adn-share-key-once code { font-size: 14px; padding: 4px 8px; user-select: all; }'
 			. ' .wpf-settings__panel:has([name=from][value=site]:checked) .adn-from-file, .wpf-settings__panel:has([name=from][value=file]:checked) .adn-from-site { display: none; }</style>';
+	}
+
+	public static function connectionsTab( Fields $f ): void {
+		$rows     = Connections::all();
+		$name     = Connections::OPTION . '[connections]';
+		$sync     = esc_attr( self::FORM_SYNC );
+		$guard    = Fields::guard();
+		$statuses = Connections::statuses();
+
+		$f->rows(
+			static function () use ( $rows ): void {
+				echo '<tr><td colspan="2" style="padding-left:0"><p>' . esc_html__( 'Show another site\'s ads here too. Its ads join yours in the categories with the same names (slugs), and take turns with yours by their star rating. They\'re kept up to date every 15 minutes: new ads are added, changed ones updated, and ones it removes are removed here.', 'ad-network' ) . '</p>';
+				echo '<p class="description">' . esc_html__( 'The other site makes a key for this one under Ads → Share & import → Share.', 'ad-network' ) . '</p></td></tr>';
+				if ( ! $rows ) {
+					echo '<tr><td colspan="2" style="padding-left:0"><p><em>' . esc_html__( 'No connected sites yet. Add one below.', 'ad-network' ) . '</em></p></td></tr>';
+				}
+			}
+		);
+
+		foreach ( $rows as $i => $row ) {
+			$status = is_array( $statuses[ $row['id'] ] ?? null ) ? $statuses[ $row['id'] ] : array();
+			$field  = $name . '[' . $i . ']';
+			$id     = 'adn-conn-' . $row['id'];
+			$f->heading( Connections::name( $row ), self::statusLine( $status ) );
+			$f->rows(
+				static function () use ( $row, $status, $field, $id, $sync, $guard ): void {
+					$known  = (array) ( $status['categories'] ?? array() );
+					$chosen = array_flip( (array) $row['categories'] );
+					?>
+					<tr>
+						<th scope="row"><label for="<?php echo esc_attr( $id ); ?>-site"><?php esc_html_e( 'Site address', 'ad-network' ); ?></label></th>
+						<td>
+							<input type="hidden" name="<?php echo esc_attr( $field ); ?>[id]" value="<?php echo esc_attr( $row['id'] ); ?>">
+							<input type="text" inputmode="url" id="<?php echo esc_attr( $id ); ?>-site" name="<?php echo esc_attr( $field ); ?>[site]" value="<?php echo esc_attr( $row['site'] ); ?>" class="regular-text" autocomplete="off" spellcheck="false" <?php echo $guard; // phpcs:ignore WordPress.Security.EscapeOutput ?>>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="<?php echo esc_attr( $id ); ?>-key"><?php esc_html_e( 'Key', 'ad-network' ); ?></label></th>
+						<td>
+							<input type="password" id="<?php echo esc_attr( $id ); ?>-key" name="<?php echo esc_attr( $field ); ?>[key]" value="" class="regular-text" autocomplete="new-password" spellcheck="false" placeholder="<?php echo esc_attr( '' !== $row['key'] ? __( 'Saved. Leave blank to keep it.', 'ad-network' ) : __( 'Not entered yet', 'ad-network' ) ); ?>" <?php echo $guard; // phpcs:ignore WordPress.Security.EscapeOutput ?>>
+						</td>
+					</tr>
+					<tr class="adn-conn-cats">
+						<th scope="row"><?php esc_html_e( 'Take ads from', 'ad-network' ); ?></th>
+						<td>
+							<fieldset>
+								<label><input type="radio" name="<?php echo esc_attr( $field ); ?>[mode]" value="<?php echo esc_attr( Connections::MODE_ALL ); ?>" <?php checked( Connections::MODE_ALL, $row['mode'] ); ?>> <?php esc_html_e( 'All its categories', 'ad-network' ); ?></label><br>
+								<label><input type="radio" name="<?php echo esc_attr( $field ); ?>[mode]" value="<?php echo esc_attr( Connections::MODE_SOME ); ?>" <?php checked( Connections::MODE_SOME, $row['mode'] ); ?>> <?php esc_html_e( 'Only these categories:', 'ad-network' ); ?></label>
+								<div class="adn-conn-list">
+									<?php
+									$listed = array();
+									foreach ( $known as $category ) {
+										$slug            = (string) $category['slug'];
+										$listed[ $slug ] = true;
+										printf(
+											'<label><input type="checkbox" name="%1$s[categories][]" value="%2$s"%3$s> %4$s <span class="description">(%5$s)</span></label>',
+											esc_attr( $field ),
+											esc_attr( $slug ),
+											isset( $chosen[ $slug ] ) ? ' checked' : '',
+											esc_html( (string) $category['name'] ),
+											/* translators: %d: number of ads */
+											esc_html( sprintf( _n( '%d ad', '%d ads', (int) $category['count'], 'ad-network' ), (int) $category['count'] ) )
+										);
+									}
+									foreach ( array_keys( $chosen ) as $slug ) {
+										if ( ! isset( $listed[ $slug ] ) ) {
+											printf(
+												'<label><input type="checkbox" name="%1$s[categories][]" value="%2$s" checked> %2$s <span class="description">(%3$s)</span></label>',
+												esc_attr( $field ),
+												esc_attr( (string) $slug ),
+												esc_html__( 'not on the site now', 'ad-network' )
+											);
+										}
+									}
+									if ( ! $known && ! $chosen ) {
+										echo '<p class="description">' . esc_html__( 'Its categories are listed here once it has synced.', 'ad-network' ) . '</p>';
+									}
+									?>
+								</div>
+							</fieldset>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"></th>
+						<td>
+							<button type="submit" form="<?php echo $sync; // phpcs:ignore WordPress.Security.EscapeOutput ?>" name="connection" value="<?php echo esc_attr( $row['id'] ); ?>" class="button"><?php esc_html_e( 'Sync now', 'ad-network' ); ?></button>
+							<label class="adn-conn-remove"><input type="checkbox" name="<?php echo esc_attr( $field ); ?>[remove]" value="1"> <?php esc_html_e( 'Disconnect this site (its ads are removed from this site when you save)', 'ad-network' ); ?></label>
+						</td>
+					</tr>
+					<?php
+				}
+			);
+		}
+
+		$field = $name . '[' . count( $rows ) . ']';
+		$f->heading( __( 'Connect a site', 'ad-network' ), __( 'Enter its address and the key it made for this site, then save. Its ads are copied straight away, and you can then choose which of its categories to take.', 'ad-network' ) );
+		$f->rows(
+			static function () use ( $field, $guard ): void {
+				?>
+				<tr>
+					<th scope="row"><label for="adn-conn-new-site"><?php esc_html_e( 'Site address', 'ad-network' ); ?></label></th>
+					<td><input type="text" inputmode="url" id="adn-conn-new-site" name="<?php echo esc_attr( $field ); ?>[site]" class="regular-text" placeholder="https://example.com" autocomplete="off" spellcheck="false" <?php echo $guard; // phpcs:ignore WordPress.Security.EscapeOutput ?>></td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="adn-conn-new-key"><?php esc_html_e( 'Key', 'ad-network' ); ?></label></th>
+					<td><input type="password" id="adn-conn-new-key" name="<?php echo esc_attr( $field ); ?>[key]" class="regular-text" autocomplete="new-password" spellcheck="false" <?php echo $guard; // phpcs:ignore WordPress.Security.EscapeOutput ?>></td>
+				</tr>
+				<?php
+			}
+		);
+
+		if ( $rows ) {
+			$f->html(
+				__( 'Sync', 'ad-network' ),
+				static function () use ( $sync ): void {
+					printf( '<button type="submit" form="%1$s" name="connection" value="all" class="button">%2$s</button>', $sync, esc_html__( 'Sync all now', 'ad-network' ) ); // phpcs:ignore WordPress.Security.EscapeOutput
+					$next = wp_next_scheduled( Connections::HOOK );
+					echo '<p class="description">' . esc_html__( 'Connected sites are synced every 15 minutes.', 'ad-network' );
+					if ( $next ) {
+						/* translators: %s: time until the next sync, e.g. "5 mins" */
+						echo ' ' . esc_html( sprintf( __( 'Next sync in about %s.', 'ad-network' ), human_time_diff( time(), max( time() + 60, $next ) ) ) );
+					}
+					echo '</p>';
+				}
+			);
+		}
+	}
+
+	/**
+	 * A connection's last sync, for its heading.
+	 *
+	 * @param array<string, mixed> $status Status.
+	 */
+	private static function statusLine( array $status ): string {
+		if ( ! $status ) {
+			return esc_html__( 'Not synced yet.', 'ad-network' );
+		}
+		$ago = static fn ( int $time ): string => sprintf(
+			/* translators: %s: time, e.g. "5 mins" */
+			__( '%s ago', 'ad-network' ),
+			human_time_diff( $time, time() )
+		);
+		$ads = (int) ( $status['ads'] ?? 0 );
+		/* translators: %d: number of ads */
+		$count = sprintf( _n( '%d ad here', '%d ads here', $ads, 'ad-network' ), $ads );
+		if ( empty( $status['ok'] ) ) {
+			$line = '<span style="color:#b32d2e">' . esc_html(
+				sprintf(
+					/* translators: 1: when, 2: error message */
+					__( 'Couldn\'t sync %1$s: %2$s', 'ad-network' ),
+					$ago( (int) ( $status['checked'] ?? time() ) ),
+					(string) ( $status['message'] ?? '' )
+				)
+			) . '</span>';
+			if ( ! empty( $status['synced'] ) ) {
+				/* translators: 1: when, 2: number of ads */
+				$line .= ' ' . esc_html( sprintf( __( 'Last synced %1$s; %2$s, unchanged.', 'ad-network' ), $ago( (int) $status['synced'] ), $count ) );
+			}
+			return $line;
+		}
+		/* translators: 1: when, 2: number of ads */
+		$line = esc_html( sprintf( __( 'Synced %1$s: %2$s.', 'ad-network' ), $ago( (int) $status['synced'] ), $count ) );
+		if ( '' !== (string) ( $status['message'] ?? '' ) ) {
+			$line .= ' <span style="color:#996800">' . esc_html( (string) $status['message'] ) . '</span>';
+		}
+		return $line;
+	}
+
+	public static function syncNow(): void {
+		self::check( 'adn_share_sync' );
+		$which = sanitize_key( wp_unslash( (string) ( $_POST['connection'] ?? '' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		if ( 'all' === $which ) {
+			delete_transient( 'adn_sync_lock' );
+			Connections::syncAll();
+			self::back( array( 'message' => __( 'All connected sites synced. Their results are below.', 'ad-network' ) ), self::TAB_CONNECTIONS );
+		}
+		$row = Connections::get( $which );
+		if ( null === $row ) {
+			self::back( array( 'error' => __( 'That site isn\'t connected any more.', 'ad-network' ) ), self::TAB_CONNECTIONS );
+		}
+		$status = Connections::sync( $row );
+		$name   = Connections::name( $row );
+		self::back(
+			empty( $status['ok'] )
+				/* translators: 1: site name, 2: error */
+				? array( 'error' => sprintf( __( 'Couldn\'t sync %1$s: %2$s', 'ad-network' ), $name, (string) $status['message'] ) )
+				/* translators: 1: site name, 2: number of ads */
+				: array( 'message' => sprintf( _n( '%1$s synced: %2$d ad here.', '%1$s synced: %2$d ads here.', (int) $status['ads'], 'ad-network' ), $name, (int) $status['ads'] ) ),
+			self::TAB_CONNECTIONS
+		);
 	}
 
 	public static function shareTab( Fields $f ): void {
@@ -227,6 +415,7 @@ final class SharePage {
 				self::FORM_REVOKE   => 'adn_share_revoke',
 				self::FORM_DOWNLOAD => 'adn_share_download',
 				self::FORM_IMPORT   => 'adn_share_import',
+				self::FORM_SYNC     => 'adn_share_sync',
 			) as $id => $action
 		) {
 			printf(

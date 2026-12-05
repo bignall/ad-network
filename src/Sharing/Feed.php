@@ -16,7 +16,8 @@
  *     } ]
  *   }
  *
- * Only published ads that have everything they need are included. Image ads' links are the
+ * Only published ads that have everything they need are included, and not ads synced from another
+ * site (see Connections). Image ads' links are the
  * links they'd use on this site (cloaked links included). Tracking data never leaves the site.
  *
  * @package AdNetwork
@@ -53,6 +54,13 @@ final class Feed {
 				'orderby'          => 'ID',
 				'order'            => 'ASC',
 				'suppress_filters' => true,
+				// Not ads synced from another site: they're that site's to share.
+				'meta_query'       => array( // phpcs:ignore WordPress.DB.SlowDBQuery
+					array(
+						'key'     => Importer::META_CONNECTION,
+						'compare' => 'NOT EXISTS',
+					),
+				),
 			)
 		);
 		update_meta_cache( 'post', $ids );
