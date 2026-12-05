@@ -10,6 +10,7 @@
  *       'items'    => fn ( int $pool, array $args ): array => ...,  // Newest first: list of array( 'id' => 12, 'time' => 1765000000 ). $pool 0 = all.
  *       'render'   => fn ( array $ids, array $args ): string => ..., // The whole list for the picked IDs, in the order given. '' for nothing.
  *       'args'     => fn ( array $raw ): array => ...,               // Optional: clean the args a page passes (they come back from the browser).
+ *       'type'     => 'posts',                                        // Optional: the IDs are posts (or 'comments'). Lets adn_random = acme/recent-posts work in a post loop.
  *       'defaults' => array( 'pool' => 50, 'half_life' => 7, 'order' => 'random' ), // Optional. order: random or newest.
  *   ) );
  *
@@ -32,13 +33,19 @@ final class Sources {
 	public const MAX_COUNT         = 50;
 	public const MAX_POOL          = 1000;
 
+	/** A source whose items are post IDs (it can feed a post loop). */
+	public const TYPE_POSTS = 'posts';
+
+	/** A source whose items are comment IDs. */
+	public const TYPE_COMMENTS = 'comments';
+
 	/** Show the picked items in random order. */
 	public const ORDER_RANDOM = 'random';
 
 	/** Show the picked items newest first. */
 	public const ORDER_NEWEST = 'newest';
 
-	/** @var array<string, array{label: string, description: string, items: callable, render: callable, args: callable|null, defaults: array{pool: int, half_life: float, order: string}}> */
+	/** @var array<string, array{label: string, description: string, type: string, items: callable, render: callable, args: callable|null, defaults: array{pool: int, half_life: float, order: string}}> */
 	private static array $sources = array();
 
 	private static bool $registered = false;
@@ -74,6 +81,7 @@ final class Sources {
 		self::$sources[ $key ] = array(
 			'label'       => (string) ( $args['label'] ?? $key ),
 			'description' => (string) ( $args['description'] ?? '' ),
+			'type'        => (string) preg_replace( '/[^a-z_]/', '', strtolower( (string) ( $args['type'] ?? '' ) ) ),
 			'items'       => $args['items'],
 			'render'      => $args['render'],
 			'args'        => isset( $args['args'] ) && is_callable( $args['args'] ) ? $args['args'] : null,
@@ -94,6 +102,12 @@ final class Sources {
 	public static function exists( string $key ): bool {
 		self::collect();
 		return isset( self::$sources[ $key ] );
+	}
+
+	/** The kind of IDs a source gives: TYPE_POSTS, TYPE_COMMENTS or '' (unknown). */
+	public static function type( string $key ): string {
+		self::collect();
+		return self::$sources[ $key ]['type'] ?? '';
 	}
 
 	/** @return array<string, array{label: string, description: string, defaults: array{pool: int, half_life: float, order: string}}> */
@@ -182,8 +196,21 @@ final class Sources {
 		}
 		$count  = max( 1, min( self::MAX_COUNT, $count ) );
 		$config = self::config( $key );
-		$items  = (array) ( self::$sources[ $key ]['items'] )( $config['pool'], $args );
-		return self::choose( $items, $count, $config['half_life'], $sampler ?? new WeightedSample(), $now ?? time(), $config['order'] );
+		return self::choose( self::items( $key, $config['pool'], $args ), $count, $config['half_life'], $sampler ?? new WeightedSample(), $now ?? time(), $config['order'] );
+	}
+
+	/**
+	 * A source's candidates, newest first.
+	 *
+	 * @param int                  $pool How many (0 = all).
+	 * @param array<string, mixed> $args Cleaned args for the source.
+	 * @return list<array{id: int|string, time: int}>
+	 */
+	public static function items( string $key, int $pool, array $args = array() ): array {
+		if ( ! self::exists( $key ) ) {
+			return array();
+		}
+		return array_values( (array) ( self::$sources[ $key ]['items'] )( $pool, $args ) );
 	}
 
 	/**

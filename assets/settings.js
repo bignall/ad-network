@@ -1,6 +1,7 @@
 /**
- * Ad Network settings: "Add another" rows for custom sizes and placements, and the hook fields
- * shown only for placements that go on a theme hook. Works without it: there's always one blank
+ * Ad Network settings: "Add another" rows for custom sizes, placements and sources, the hook
+ * fields shown only for placements that go on a theme hook, and fields shown only for some
+ * choices (data-adn-when="kind=posts" follows the row's data-adn-toggle="kind" select). Works without it: there's always one blank
  * row to fill in.
  */
 ( function () {
@@ -14,6 +15,21 @@
 		if ( select && fields ) {
 			fields.hidden = 'hook' !== select.value;
 		}
+	}
+
+	function toggleWhen( row ) {
+		row.querySelectorAll( '[data-adn-when]' ).forEach( function ( el ) {
+			var rule = el.getAttribute( 'data-adn-when' ).split( '=' );
+			var select = row.querySelector( '[data-adn-toggle="' + rule[ 0 ] + '"]' );
+			if ( select ) {
+				el.hidden = rule[ 1 ].split( '|' ).indexOf( select.value ) < 0;
+			}
+		} );
+	}
+
+	function toggleRow( row ) {
+		toggleHook( row );
+		toggleWhen( row );
 	}
 
 	function addRow( table ) {
@@ -36,7 +52,7 @@
 			}
 		} );
 		template.parentNode.appendChild( row );
-		toggleHook( row );
+		toggleRow( row );
 		var first = row.querySelector( 'input[type="text"]' );
 		if ( first ) {
 			first.focus();
@@ -44,10 +60,10 @@
 	}
 
 	document.querySelectorAll( '[data-adn-repeater]' ).forEach( function ( table ) {
-		table.querySelectorAll( 'tbody tr' ).forEach( toggleHook );
+		table.querySelectorAll( 'tbody tr' ).forEach( toggleRow );
 		table.addEventListener( 'change', function ( event ) {
-			if ( event.target.matches( '[data-adn-location]' ) ) {
-				toggleHook( event.target.closest( 'tr' ) );
+			if ( event.target.matches( '[data-adn-location], [data-adn-toggle]' ) ) {
+				toggleRow( event.target.closest( 'tr' ) );
 			}
 		} );
 		var button = table.parentNode.querySelector( '[data-adn-add-row]' );
