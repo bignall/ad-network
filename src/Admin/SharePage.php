@@ -145,7 +145,7 @@ final class SharePage {
 			<h2><?php esc_html_e( 'Import ads', 'ad-network' ); ?></h2>
 			<p><?php esc_html_e( 'Copy another site\'s ads into this one. Their images are copied into the media library, missing categories and sizes are added, and importing again updates the ads instead of adding copies.', 'ad-network' ); ?></p>
 
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data">
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data" novalidate autocomplete="off">
 				<input type="hidden" name="action" value="adn_share_import">
 				<?php wp_nonce_field( 'adn_share_import' ); ?>
 				<table class="form-table" role="presentation">
@@ -160,18 +160,26 @@ final class SharePage {
 					</tr>
 					<tr class="adn-from-site">
 						<th scope="row"><label for="adn-import-site"><?php esc_html_e( 'Site address', 'ad-network' ); ?></label></th>
-						<td><input type="url" id="adn-import-site" name="site" class="regular-text" placeholder="https://example.com"></td>
+						<td><input type="text" inputmode="url" id="adn-import-site" name="site" class="regular-text" placeholder="https://example.com" autocomplete="off" spellcheck="false"></td>
 					</tr>
 					<tr class="adn-from-site">
 						<th scope="row"><label for="adn-import-key"><?php esc_html_e( 'Key', 'ad-network' ); ?></label></th>
 						<td>
-							<input type="password" id="adn-import-key" name="key" class="regular-text" autocomplete="off">
+							<input type="password" id="adn-import-key" name="key" class="regular-text" autocomplete="new-password" spellcheck="false">
 							<p class="description"><?php esc_html_e( 'Made on the other site, under Ads → Share & import.', 'ad-network' ); ?></p>
 						</td>
 					</tr>
 					<tr class="adn-from-file">
 						<th scope="row"><label for="adn-import-file"><?php esc_html_e( 'Ads file', 'ad-network' ); ?></label></th>
-						<td><input type="file" id="adn-import-file" name="file" accept=".json,application/json"></td>
+						<td>
+							<input type="file" id="adn-import-file" name="file" accept=".json,application/json">
+							<p class="description">
+								<?php
+								/* translators: %s: size such as "8 MB" */
+								printf( esc_html__( 'Files up to %s can be uploaded on this site.', 'ad-network' ), esc_html( size_format( self::uploadLimit() ) ) );
+								?>
+							</p>
+						</td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'New ads', 'ad-network' ); ?></th>
@@ -219,17 +227,26 @@ final class SharePage {
 	}
 
 	public static function import(): void {
+		// A post bigger than post_max_size arrives empty (no nonce): say why instead of "link expired".
+		if ( empty( $_POST ) && (int) ( $_SERVER['CONTENT_LENGTH'] ?? 0 ) > 0 && current_user_can( self::CAPABILITY ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			self::back( array( 'error' => self::tooBig() ) );
+		}
 		self::check( 'adn_share_import' );
 		// phpcs:disable WordPress.Security.NonceVerification
 		$from    = 'file' === ( $_POST['from'] ?? '' ) ? 'file' : 'site';
 		$publish = '0' !== (string) ( $_POST['publish'] ?? '1' );
 		if ( 'file' === $from ) {
 			$file = $_FILES['file'] ?? null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-			if ( ! is_array( $file ) || UPLOAD_ERR_OK !== (int) ( $file['error'] ?? UPLOAD_ERR_NO_FILE ) || ! is_uploaded_file( (string) $file['tmp_name'] ) ) {
+			$error = is_array( $file ) ? (int) ( $file['error'] ?? UPLOAD_ERR_NO_FILE ) : UPLOAD_ERR_NO_FILE;
+			if ( UPLOAD_ERR_INI_SIZE === $error || UPLOAD_ERR_FORM_SIZE === $error || ( is_array( $file ) && (int) $file['size'] > Importer::MAX_BYTES ) ) {
+				self::back( array( 'error' => self::tooBig() ) );
+			}
+			if ( UPLOAD_ERR_NO_FILE === $error ) {
 				self::back( array( 'error' => __( 'Choose an ads file to import.', 'ad-network' ) ) );
 			}
-			if ( (int) $file['size'] > Importer::MAX_BYTES ) {
-				self::back( array( 'error' => __( 'That file is too big.', 'ad-network' ) ) );
+			if ( UPLOAD_ERR_OK !== $error || ! is_uploaded_file( (string) $file['tmp_name'] ) ) {
+				/* translators: %d: PHP upload error code */
+				self::back( array( 'error' => sprintf( __( 'The file didn\'t upload (error %d). Try again, or import straight from the other site instead.', 'ad-network' ), $error ) ) );
 			}
 			$feed = Importer::parse( (string) file_get_contents( (string) $file['tmp_name'] ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		} else {
@@ -304,6 +321,19 @@ final class SharePage {
 			echo '</ul>';
 		}
 		echo '</div>';
+	}
+
+	/** Largest upload this server accepts, in bytes. */
+	private static function uploadLimit(): int {
+		return (int) min( wp_max_upload_size(), Importer::MAX_BYTES );
+	}
+
+	private static function tooBig(): string {
+		return sprintf(
+			/* translators: %s: size such as "8 MB" */
+			__( 'That file is bigger than this site accepts (%s). Import straight from the other site instead (choose Another site), or ask your host to raise the upload limit.', 'ad-network' ),
+			size_format( self::uploadLimit() )
+		);
 	}
 
 	private static function date( int $time ): string {
