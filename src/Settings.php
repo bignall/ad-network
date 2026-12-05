@@ -36,6 +36,7 @@ final class Settings {
 			'custom_sizes'      => array(),
 			'placements'        => array(),
 			'custom_placements' => array(),
+			'sources'           => array(),
 			'allow_scripts'     => 0,
 			'label'             => 'Advertisement',
 			'new_tab'           => 1,
@@ -130,6 +131,8 @@ final class Settings {
 			}
 			$out['placements'][ $key ] = $config;
 		}
+
+		$out['sources'] = Sources\Sources::sanitizeSettings( $input['sources'] ?? array(), (array) $current->get( 'sources' ) );
 
 		$out['content_types'] = array_values( array_filter( array_map( 'sanitize_key', (array) ( $input['content_types'] ?? array() ) ), 'post_type_exists' ) );
 		$out['label']         = sanitize_text_field( (string) ( $input['label'] ?? '' ) );

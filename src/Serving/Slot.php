@@ -20,6 +20,7 @@ use AdNetwork\Ads;
 use AdNetwork\Placements;
 use AdNetwork\Settings;
 use AdNetwork\Sizes;
+use AdNetwork\Sources\Sources;
 
 final class Slot {
 
@@ -61,6 +62,34 @@ final class Slot {
 
 		$mobile = array_key_exists( 'mobile', $args ) && '' !== (string) $args['mobile'] ? sanitize_key( (string) $args['mobile'] ) : $size;
 		return self::markup( '' !== $placement ? $placement : 'manual', $size, 'none' === $mobile ? '' : $mobile, $category );
+	}
+
+	/**
+	 * A spot for a content source: a list picked on the server now (so it's in the page for
+	 * search engines and visitors without JavaScript), which the loader picks again in the
+	 * browser when the page came from a cache.
+	 *
+	 * @param array<string, mixed> $args Args for the source (cleaned by it).
+	 */
+	public static function forSource( string $source, int $count, array $args = array() ): string {
+		$source = Sources::sanitizeKey( $source );
+		if ( ! Sources::exists( $source ) ) {
+			return '';
+		}
+		$count = max( 1, min( Sources::MAX_COUNT, $count ) );
+		$args  = Sources::cleanArgs( $source, $args );
+
+		self::$used = true;
+
+		return sprintf(
+			'<div class="adn-slot adn-slot--source adn-slot--source-%1$s" data-adn-source="%2$s" data-adn-count="%3$d" data-adn-args="%4$s" data-adn-rendered="%5$d"><div class="adn-slot__ad">%6$s</div></div>',
+			esc_attr( sanitize_html_class( str_replace( '/', '-', $source ) ) ),
+			esc_attr( $source ),
+			$count,
+			esc_attr( (string) wp_json_encode( (object) $args ) ),
+			time(),
+			Sources::render( $source, $count, $args )
+		);
 	}
 
 	/** Whether a size can be asked for: an enabled size, or "any". */

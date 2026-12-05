@@ -17,6 +17,7 @@ namespace AdNetwork;
 
 use AdNetwork\Serving\Renderer;
 use AdNetwork\Serving\Selector;
+use AdNetwork\Sources\Sources;
 use AdNetwork\Tracking\Events;
 use AdNetwork\Tracking\Tokens;
 use AdNetwork\Tracking\Visitor;
@@ -65,7 +66,10 @@ final class Rest {
 								'id'        => array( 'type' => 'string', 'required' => true, 'maxLength' => 40 ),
 								'placement' => array( 'type' => 'string', 'maxLength' => 40 ),
 								'category'  => array( 'type' => 'string', 'maxLength' => 200 ),
-								'size'      => array( 'type' => 'string', 'required' => true, 'maxLength' => 40 ),
+								'size'      => array( 'type' => 'string', 'maxLength' => 40 ),
+								'source'    => array( 'type' => 'string', 'maxLength' => 80 ),
+								'count'     => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => Sources::MAX_COUNT ),
+								'args'      => array( 'type' => 'object' ),
 							),
 						),
 					),
@@ -109,6 +113,20 @@ final class Rest {
 
 		foreach ( (array) $request['slots'] as $slot ) {
 			$slot_id   = substr( preg_replace( '/[^A-Za-z0-9_-]/', '', (string) ( $slot['id'] ?? '' ) ), 0, 40 );
+
+			// Content sources: a fresh pick of the list. Not ads, so nothing is tracked.
+			$source = Sources::sanitizeKey( (string) ( $slot['source'] ?? '' ) );
+			if ( '' !== $source ) {
+				if ( '' !== $slot_id && Sources::exists( $source ) ) {
+					$args            = Sources::cleanArgs( $source, is_array( $slot['args'] ?? null ) ? $slot['args'] : array() );
+					$out[ $slot_id ] = array(
+						'source' => $source,
+						'html'   => Sources::render( $source, (int) ( $slot['count'] ?? 6 ), $args ),
+					);
+				}
+				continue;
+			}
+
 			$size      = sanitize_key( (string) ( $slot['size'] ?? '' ) );
 			$category  = sanitize_title( (string) ( $slot['category'] ?? '' ) );
 			$placement = sanitize_key( (string) ( $slot['placement'] ?? '' ) );

@@ -1,0 +1,233 @@
+<?php
+/**
+ * Content sources: lists another plugin generates on each page view (recent answers, recent
+ * questions, ...), picked at random and weighted toward recent items. Nothing is stored as an ad.
+ *
+ * A plugin registers a source on the `adn_register_sources` action:
+ *
+ *   adn_register_source( 'acme/recent-posts', array(
+ *       'label'    => 'Recent posts (Acme)',
+ *       'items'    => fn ( int $pool, array $args ): array => ...,  // Newest first: list of array( 'id' => 12, 'time' => 1765000000 ). $pool 0 = all.
+ *       'render'   => fn ( array $ids, array $args ): string => ..., // The whole list for the picked IDs, newest first. '' for nothing.
+ *       'args'     => fn ( array $raw ): array => ...,               // Optional: clean the args a page passes (they come back from the browser).
+ *       'defaults' => array( 'pool' => 50, 'half_life' => 7 ),       // Optional.
+ *   ) );
+ *
+ * and shows it with adn_source_spot( 'acme/recent-posts', 6, $args ) or
+ * [adn_slot source="acme/recent-posts" count="6"].
+ *
+ * @package AdNetwork
+ */
+
+declare(strict_types=1);
+
+namespace AdNetwork\Sources;
+
+use AdNetwork\Settings;
+
+final class Sources {
+
+	public const DEFAULT_POOL      = 50;
+	public const DEFAULT_HALF_LIFE = 7;
+	public const MAX_COUNT         = 50;
+	public const MAX_POOL          = 1000;
+
+	/** @var array<string, array{label: string, description: string, items: callable, render: callable, args: callable|null, defaults: array{pool: int, half_life: float}}> */
+	private static array $sources = array();
+
+	private static bool $registered = false;
+
+	public static function init(): void {
+		// Late on init, so the registering plugins have loaded and translations are available.
+		add_action( 'init', array( self::class, 'collect' ), 20 );
+	}
+
+	/** Ask plugins for their sources, once. */
+	public static function collect(): void {
+		if ( self::$registered ) {
+			return;
+		}
+		self::$registered = true;
+		/**
+		 * Register content sources with adn_register_source().
+		 */
+		do_action( 'adn_register_sources' );
+	}
+
+	/**
+	 * Add a source. See the class description for the arguments.
+	 *
+	 * @param array<string, mixed> $args Source definition.
+	 */
+	public static function register( string $key, array $args ): bool {
+		$key = self::sanitizeKey( $key );
+		if ( '' === $key || ! isset( $args['items'], $args['render'] ) || ! is_callable( $args['items'] ) || ! is_callable( $args['render'] ) ) {
+			return false;
+		}
+		$defaults              = (array) ( $args['defaults'] ?? array() );
+		self::$sources[ $key ] = array(
+			'label'       => (string) ( $args['label'] ?? $key ),
+			'description' => (string) ( $args['description'] ?? '' ),
+			'items'       => $args['items'],
+			'render'      => $args['render'],
+			'args'        => isset( $args['args'] ) && is_callable( $args['args'] ) ? $args['args'] : null,
+			'defaults'    => array(
+				'pool'      => self::clampPool( (int) ( $defaults['pool'] ?? self::DEFAULT_POOL ) ),
+				'half_life' => self::clampHalfLife( (float) ( $defaults['half_life'] ?? self::DEFAULT_HALF_LIFE ) ),
+			),
+		);
+		return true;
+	}
+
+	/** Letters, digits and _ - / only, e.g. "pulse-question/recent-answers". */
+	public static function sanitizeKey( string $key ): string {
+		return substr( (string) preg_replace( '#[^a-z0-9_\-/]#', '', strtolower( $key ) ), 0, 80 );
+	}
+
+	public static function exists( string $key ): bool {
+		self::collect();
+		return isset( self::$sources[ $key ] );
+	}
+
+	/** @return array<string, array{label: string, description: string, defaults: array{pool: int, half_life: float}}> */
+	public static function all(): array {
+		self::collect();
+		return array_map(
+			static fn ( array $s ): array => array(
+				'label'       => $s['label'],
+				'description' => $s['description'],
+				'defaults'    => $s['defaults'],
+			),
+			self::$sources
+		);
+	}
+
+	/**
+	 * A source's settings: how many recent items to pick from (0 = all) and the half-life in days.
+	 *
+	 * @return array{pool: int, half_life: float}
+	 */
+	public static function config( string $key ): array {
+		$defaults = self::$sources[ $key ]['defaults'] ?? array(
+			'pool'      => self::DEFAULT_POOL,
+			'half_life' => self::DEFAULT_HALF_LIFE,
+		);
+		$saved    = (array) ( ( (array) Settings::get( 'sources' ) )[ $key ] ?? array() );
+		return array(
+			'pool'      => self::clampPool( (int) ( $saved['pool'] ?? $defaults['pool'] ) ),
+			'half_life' => self::clampHalfLife( (float) ( $saved['half_life'] ?? $defaults['half_life'] ) ),
+		);
+	}
+
+	public static function clampPool( int $pool ): int {
+		return max( 0, min( self::MAX_POOL, $pool ) );
+	}
+
+	public static function clampHalfLife( float $days ): float {
+		return round( max( 0.0, min( 3650.0, $days ) ), 2 );
+	}
+
+	/**
+	 * Clean the args a page passed for a source, with the source's own callback.
+	 *
+	 * @param array<string, mixed> $raw Args.
+	 * @return array<string, mixed>
+	 */
+	public static function cleanArgs( string $key, array $raw ): array {
+		$callback = self::$sources[ $key ]['args'] ?? null;
+		return null !== $callback ? (array) $callback( $raw ) : array();
+	}
+
+	/**
+	 * Pick up to $count items at random, weighted toward recent ones, and render them.
+	 *
+	 * @param array<string, mixed> $args Cleaned args for the source.
+	 * @return string The list, or '' when the source is unknown or has nothing to show.
+	 */
+	public static function render( string $key, int $count, array $args = array(), ?WeightedSample $sampler = null ): string {
+		if ( ! self::exists( $key ) ) {
+			return '';
+		}
+		$ids = self::pick( $key, $count, $args, $sampler );
+		if ( ! $ids ) {
+			return '';
+		}
+		return (string) ( self::$sources[ $key ]['render'] )( $ids, $args );
+	}
+
+	/**
+	 * The IDs to show, newest first.
+	 *
+	 * @param array<string, mixed> $args Cleaned args for the source.
+	 * @return list<int|string>
+	 */
+	public static function pick( string $key, int $count, array $args = array(), ?WeightedSample $sampler = null, ?int $now = null ): array {
+		if ( ! self::exists( $key ) ) {
+			return array();
+		}
+		$count  = max( 1, min( self::MAX_COUNT, $count ) );
+		$config = self::config( $key );
+		$items  = (array) ( self::$sources[ $key ]['items'] )( $config['pool'], $args );
+		return self::choose( $items, $count, $config['half_life'], $sampler ?? new WeightedSample(), $now ?? time() );
+	}
+
+	/**
+	 * Choose from items by recency weight; the result is newest first.
+	 *
+	 * @param list<array{id: int|string, time: int}> $items Candidates.
+	 * @return list<int|string>
+	 */
+	public static function choose( array $items, int $count, float $half_life, WeightedSample $sampler, int $now ): array {
+		$weights = array();
+		$times   = array();
+		foreach ( $items as $item ) {
+			if ( ! is_array( $item ) || ! isset( $item['id'] ) ) {
+				continue;
+			}
+			$id             = $item['id'];
+			$time           = (int) ( $item['time'] ?? $now );
+			$times[ $id ]   = $time;
+			$weights[ $id ] = WeightedSample::recency( ( $now - $time ) / DAY_IN_SECONDS, $half_life );
+		}
+		$picked = $sampler->pick( $weights, $count );
+		usort( $picked, static fn ( $a, $b ): int => $times[ $b ] <=> $times[ $a ] );
+		return $picked;
+	}
+
+	/**
+	 * Clean the "Content sources" settings. Settings of sources that aren't registered right now
+	 * (their plugin is off) are kept.
+	 *
+	 * @param mixed                $input   Submitted rows: key => array( pool, half_life ).
+	 * @param array<string, mixed> $current Saved rows.
+	 * @return array<string, array{pool: int, half_life: float}>
+	 */
+	public static function sanitizeSettings( mixed $input, array $current ): array {
+		$out = array();
+		foreach ( $current as $key => $row ) {
+			if ( is_array( $row ) ) {
+				$out[ self::sanitizeKey( (string) $key ) ] = array(
+					'pool'      => self::clampPool( (int) ( $row['pool'] ?? self::DEFAULT_POOL ) ),
+					'half_life' => self::clampHalfLife( (float) ( $row['half_life'] ?? self::DEFAULT_HALF_LIFE ) ),
+				);
+			}
+		}
+		foreach ( is_array( $input ) ? $input : array() as $key => $row ) {
+			$key = self::sanitizeKey( (string) $key );
+			if ( '' === $key || ! is_array( $row ) ) {
+				continue;
+			}
+			$out[ $key ] = array(
+				'pool'      => ! empty( $row['all'] ) ? 0 : self::clampPool( max( 1, (int) ( $row['pool'] ?? self::DEFAULT_POOL ) ) ),
+				'half_life' => self::clampHalfLife( (float) ( $row['half_life'] ?? self::DEFAULT_HALF_LIFE ) ),
+			);
+		}
+		return $out;
+	}
+
+	/** Forget registered sources (tests). */
+	public static function reset(): void {
+		self::$sources    = array();
+		self::$registered = false;
+	}
+}

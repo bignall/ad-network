@@ -17,6 +17,7 @@ use AdNetwork\Placements;
 use AdNetwork\Settings;
 use AdNetwork\Serving\Selector;
 use AdNetwork\Sizes;
+use AdNetwork\Sources\Sources;
 use AdNetwork\Vendor\Bignall\WPFoundation\Plugin;
 use AdNetwork\Vendor\Bignall\WPFoundation\Settings\Fields;
 use AdNetwork\Vendor\Bignall\WPFoundation\Settings\Settings as Store;
@@ -50,6 +51,10 @@ final class SettingsPage {
 		}
 		if ( Features::on( Features::TODO ) && function_exists( 'todo_hub_add' ) ) {
 			$page->tab( 'adn-todo', __( 'To-do list', 'ad-network' ), array( self::class, 'todoTab' ) );
+		}
+
+		if ( Sources::all() ) {
+			$page->tab( 'adn-sources', __( 'Content sources', 'ad-network' ), array( self::class, 'sourcesTab' ) );
 		}
 
 		return $page->tab( 'adn-help', __( 'Placing ads', 'ad-network' ), array( self::class, 'helpTab' ) );
@@ -372,6 +377,41 @@ final class SettingsPage {
 			</td>
 		</tr>
 		<?php
+	}
+
+	public static function sourcesTab( Fields $f ): void {
+		$f->heading(
+			__( 'Content sources', 'ad-network' ),
+			__( 'Lists other plugins make on each page view, such as recent answers. Each time a page is shown, items are picked at random from the most recent ones, with newer items more likely.', 'ad-network' )
+		);
+		foreach ( Sources::all() as $key => $source ) {
+			$f->html(
+				$source['label'],
+				static function () use ( $key, $source ): void {
+					$config = Sources::config( $key );
+					$store  = Settings::store();
+					$id     = 'adn-source-' . sanitize_html_class( str_replace( '/', '-', $key ) );
+					if ( '' !== $source['description'] ) {
+						echo '<p class="description">' . esc_html( $source['description'] ) . '</p>';
+					}
+					?>
+					<p>
+						<label for="<?php echo esc_attr( $id ); ?>-pool"><?php esc_html_e( 'Pick from the newest', 'ad-network' ); ?></label>
+						<input type="number" class="small-text" min="1" max="<?php echo esc_attr( (string) Sources::MAX_POOL ); ?>" id="<?php echo esc_attr( $id ); ?>-pool" name="<?php echo esc_attr( $store->field( 'sources', $key, 'pool' ) ); ?>" value="<?php echo esc_attr( (string) ( $config['pool'] > 0 ? $config['pool'] : $source['defaults']['pool'] ) ); ?>">
+						<?php esc_html_e( 'items', 'ad-network' ); ?>
+						&nbsp;
+						<label><input type="checkbox" name="<?php echo esc_attr( $store->field( 'sources', $key, 'all' ) ); ?>" value="1" <?php checked( 0 === $config['pool'] ); ?>> <?php esc_html_e( 'or from all of them', 'ad-network' ); ?></label>
+					</p>
+					<p>
+						<label for="<?php echo esc_attr( $id ); ?>-half"><?php esc_html_e( 'Newer items are more likely: an item', 'ad-network' ); ?></label>
+						<input type="number" class="small-text" min="0" max="3650" step="0.5" id="<?php echo esc_attr( $id ); ?>-half" name="<?php echo esc_attr( $store->field( 'sources', $key, 'half_life' ) ); ?>" value="<?php echo esc_attr( (string) $config['half_life'] ); ?>">
+						<?php esc_html_e( 'days old is half as likely to be picked as a brand-new one.', 'ad-network' ); ?>
+					</p>
+					<p class="description"><?php esc_html_e( 'Use 0 to make every item equally likely. Smaller numbers favour the newest items more strongly.', 'ad-network' ); ?></p>
+					<?php
+				}
+			);
+		}
 	}
 
 	public static function trackingTab( Fields $f ): void {

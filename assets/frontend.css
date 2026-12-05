@@ -66,3 +66,19 @@
 		display: none;
 	}
 }
+
+/* Content source lists (recent answers, ...): laid out by the plugin that renders them. */
+.adn-slot.adn-slot--source {
+	display: block;
+	margin: 0;
+	padding: 0;
+	max-width: none;
+	clear: none;
+}
+
+.adn-slot--source > .adn-slot__ad {
+	width: auto;
+	height: auto;
+	max-width: none;
+	overflow: visible;
+}

@@ -123,6 +123,23 @@
 		}
 	}
 
+	/** Source lists rendered on the server less than this long ago are fresh, not from a cache. */
+	var FRESH_SECONDS = 60;
+
+	/** Whether a source spot's list came from a page cache and needs picking again. */
+	function stale( slot ) {
+		var rendered = parseInt( slot.getAttribute( 'data-adn-rendered' ), 10 );
+		// A badly set clock just means a fresh page gets picked again; that's harmless.
+		return ! rendered || Math.abs( Date.now() / 1000 - rendered ) > FRESH_SECONDS;
+	}
+
+	function fillSource( slot, item ) {
+		var box = slot.querySelector( '.adn-slot__ad' ) || slot;
+		box.innerHTML = item.html;
+		slot.classList.add( 'adn-slot--filled' );
+		slot.dispatchEvent( new CustomEvent( 'adn:filled', { bubbles: true, detail: { source: item.source } } ) );
+	}
+
 	function load( root ) {
 		var mobile = isMobile();
 		var slots = ( root || document ).querySelectorAll( '.adn-slot:not([data-adn-id])' );
@@ -130,9 +147,21 @@
 		var byId = {};
 
 		Array.prototype.forEach.call( slots, function ( slot ) {
-			var size = slot.getAttribute( mobile ? 'data-adn-mobile' : 'data-adn-desktop' );
 			var id = 's' + ( ++counter );
 			slot.setAttribute( 'data-adn-id', id );
+			var source = slot.getAttribute( 'data-adn-source' );
+			if ( source ) {
+				if ( stale( slot ) ) {
+					var args = {};
+					try {
+						args = JSON.parse( slot.getAttribute( 'data-adn-args' ) || '{}' );
+					} catch ( e ) {}
+					byId[ id ] = slot;
+					request.push( { id: id, source: source, count: parseInt( slot.getAttribute( 'data-adn-count' ), 10 ) || 6, args: args } );
+				}
+				return;
+			}
+			var size = slot.getAttribute( mobile ? 'data-adn-mobile' : 'data-adn-desktop' );
 			if ( ! size ) {
 				return; // Hidden at this screen size.
 			}
@@ -153,7 +182,12 @@
 			.then( function ( data ) {
 				var ads = ( data && data.ads ) || {};
 				Object.keys( byId ).forEach( function ( id ) {
-					if ( ads[ id ] ) {
+					if ( byId[ id ].hasAttribute( 'data-adn-source' ) ) {
+						// Keep the list from the page if the fresh pick didn't come back.
+						if ( ads[ id ] && ads[ id ].html ) {
+							fillSource( byId[ id ], ads[ id ] );
+						}
+					} else if ( ads[ id ] ) {
 						fill( byId[ id ], ads[ id ] );
 					} else {
 						byId[ id ].classList.add( 'adn-slot--empty' );
@@ -162,7 +196,9 @@
 			} )
 			.catch( function () {
 				Object.keys( byId ).forEach( function ( id ) {
-					byId[ id ].classList.add( 'adn-slot--empty' );
+					if ( ! byId[ id ].hasAttribute( 'data-adn-source' ) ) {
+						byId[ id ].classList.add( 'adn-slot--empty' );
+					}
 				} );
 			} );
 	}
