@@ -165,7 +165,8 @@ Then:
 - `[adn_slot source="acme/recent-reviews" count="3" product="42"]` shows three of product 42's
   reviews.
 - An Etch WP Query loop with `adn_random = acme/recent-reviews` and `posts_per_page = 3` shows
-  three picked reviews in your own loop design (because of `'type' => 'posts'`).
+  three picked reviews in your own loop design (because of `'type' => 'posts'`), and the source
+  is offered in the Query Loop block's *Random pick* menu.
 
 A real-world source is in Pulse Question: `src/Front/AdNetworkSources.php` registers its recent
 answers (comments) and past questions (posts ordered by the day they were last asked, leaving
@@ -193,3 +194,4 @@ out today's question).
 | `adn_source_pick( $key, $count = 6, $args = [] )` | 0.5.1 | The picked IDs only |
 | `[adn_slot source="" count="" look=""]` | 0.5.0 (`look` 0.8.0) | The spot from a shortcode |
 | `adn_random`, `adn_pool`, `adn_half_life`, `adn_order` (WP_Query args) | 0.6.0 / 0.7.0 | Random picks in post loops |
+| Query Loop block: *Random pick (Ad Network)* (stored as `query.adnRandom`) | 0.9.0 | Random picks in the block editor; lists sources with `'type' => 'posts'` |

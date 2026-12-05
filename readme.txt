@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.8.0
+Stable tag: 0.9.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,10 +18,13 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * A spot shows ads of any size from its category, or only one size with the space reserved so the page doesn't move.
 * Automatic header, footer, in-content and sidebar placements, with a separate size for phones.
 * Random rotation that works with page caches; the same ad never shows twice on a page.
-* Random posts in any post loop: add adn_random = true to an Etch WP Query loop (or any WP_Query) and it shows a random pick of its posts, newer ones more likely.
+* Random posts in any post loop: turn on Random pick in a Query Loop block, or add adn_random = true to an Etch WP Query loop (or any WP_Query) and it shows a random pick of its posts, newer ones more likely.
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.9.0 =
+* Random pick for the block editor's Query Loop block: turn on "Show a random pick" in the block settings and choose a content source. The loop shows a random pick of the posts it finds, newer ones more likely, in your own design. No arguments to type.
 
 = 0.8.0 =
 * Built-in looks for content source lists: links, cards with image, or title and excerpt. Choose one per spot with [adn_slot source="home-posts" look="cards"] or in the Ad Spot block. They use your theme's fonts and colours.
