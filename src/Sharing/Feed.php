@@ -11,6 +11,7 @@
  *       "uid": "example.com:42", "title": "...", "url": "https://...", "rating": 4,
  *       "categories": [ "hero" ], "modified": "2026-12-01T09:00:00+00:00",
  *       "sizes": [ {
+ *         "id": "3f9c1a2b",
  *         "size": { "key": "medium_rectangle", "label": "Medium Rectangle", "width": 300, "height": 250, "format": "rectangle" },
  *         "type": "image" | "html", "third_party": false,
  *         "image": { "url": "https://...", "alt": "...", "name": "banner.png", "data": "<base64, file export only>" },
@@ -151,7 +152,7 @@ final class Feed {
 	/**
 	 * One size of an ad, or null if its size or image is missing.
 	 *
-	 * @param array{size: string, type: string, image_id: int, alt: string, html: string, third_party: int} $creative Size.
+	 * @param array{id: string, size: string, type: string, image_id: int, alt: string, html: string, third_party: int} $creative Size.
 	 * @return array<string, mixed>|null
 	 */
 	private static function size( array $creative, bool $embed ): ?array {
@@ -160,6 +161,7 @@ final class Feed {
 			return null;
 		}
 		$out = array(
+			'id'          => $creative['id'],
 			'size'        => array(
 				'key'    => $creative['size'],
 				'label'  => (string) $size['label'],

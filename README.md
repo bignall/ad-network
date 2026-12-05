@@ -20,7 +20,7 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 2.11 | Ads mixed into content source lists | Done (0.10.0) |
 | 2.12 | Sharing ads between sites: keys, ads feed, file export, import | Done (0.11.0) |
 | 2.13 | Connected sites: a synced copy of another site's ads, by category | Done (0.12.0) |
-| 2.14 | Ads in several sizes, each an image or HTML | **Done (0.13.0)** |
+| 2.14 | Ads in several sizes, each an image or HTML; several versions of one size | **Done (0.13.0, 0.13.1)** |
 | 3 | Popup and sticky placements, frequency caps, scheduling, targeting, per-post opt-out | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
@@ -30,11 +30,13 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 
 - **Ads.** A post type (**Ads**). An ad has one or more **sizes**, each an image (with alt text)
   or HTML, and one link, star rating and set of categories for all of them. **+ Add a size** in the
-  editor adds another; each size can be used once per ad. Publish to run it; switch to Draft to
-  pause it.
-- **Which size shows.** A spot of a size can show any ad that has that size. An "any size" spot
-  (category only) shows one of the ad's sizes at random. An ad appears at most once on a page,
-  whatever its size. Sizes are stored as a list in `_adn_sizes`; ads from before 0.13.0 are
+  editor adds another, and a size can be added more than once for versions of it (three 250×250
+  images, say), which take turns. Publish to run it; switch to Draft to pause it.
+- **Which size shows.** A spot of a size can show any ad that has that size, in one of its versions
+  of that size at random. An "any size" spot (category only) shows one of all the ad's versions at
+  random. An ad appears at most once on a page, whatever its size. Sizes are stored as a list in
+  `_adn_sizes`, each entry with an `id` that stays put when others are added or removed (so views
+  can later be counted per version); ads from before 0.13.0 are
   converted on upgrade (their old single-size meta is left in place, so an older version still
   finds their first size).
 - **Categories.** **Ads → Categories** groups ads, e.g. "Hero", "Header", "Sidebar". An ad can be
@@ -291,8 +293,8 @@ format:
 }
 ```
 
-Since 0.13.0 each ad also has `sizes`, a list of `{ size, type, third_party, image | html }`, one
-per size; the ad's own `size`, `type`, `image`/`html` and `third_party` repeat its first size, so
+Since 0.13.0 each ad also has `sizes`, a list of `{ id, size, type, third_party, image | html }`, one
+per version (`id` keeps a synced copy's version ids from one sync to the next); the ad's own `size`, `type`, `image`/`html` and `third_party` repeat its first size, so
 sites on 0.11 and 0.12 import that one. HTML sizes carry `html` in place of `image`; the ads file adds `image.data` (base64, images up to 5 MB).
 Requests to another site go through `wp_safe_remote_get`, which refuses private network addresses;
 on a `local` or `development` site (or with the `adn_share_allow_local` filter) they're allowed, so
@@ -358,6 +360,6 @@ GitHub release with it attached. Notes come from `release-notes/<tag>.md`.
 | `adn_placements` | filter | Add placements |
 | `adn_show_ads` | filter | Turn ads off for a request |
 | `adn_should_track` | filter | Skip tracking for a request (tracking feature) |
-| `adn_ad_html` | filter | Change an ad's markup before it is served (`$html, $ad_id, $size`) |
+| `adn_ad_html` | filter | Change an ad's markup before it is served (`$html, $ad_id, $size, $version`) |
 | `adn_share_allow_local` | filter | Allow importing from addresses on private networks (on for local/development sites) |
 | `adn_event_recorded` | action | A new view or click was recorded (`$ad_id, $event, $serve_id`) |

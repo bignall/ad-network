@@ -150,10 +150,15 @@ final class TodoHub {
 		if ( ! $creatives ) {
 			$problems[] = __( 'It has no sizes, so it never shows.', 'ad-network' );
 		}
+		// A size used more than once is named with its number: "Square (250×250) #2".
+		$count = array_count_values( array_column( $creatives, 'size' ) );
+		$nth   = array();
 		foreach ( $creatives as $creative ) {
-			$size  = $creative['size'];
-			$label = Sizes::exists( $size ) ? Sizes::label( $size ) : $size;
-			$ok    = true;
+			$size          = $creative['size'];
+			$nth[ $size ]  = ( $nth[ $size ] ?? 0 ) + 1;
+			$label         = Sizes::exists( $size ) ? Sizes::label( $size ) : $size;
+			$version_label = $count[ $size ] > 1 ? $label . ' #' . $nth[ $size ] : $label;
+			$ok            = true;
 			if ( ! Sizes::exists( $size ) ) {
 				/* translators: %s: size key */
 				$problems[] = sprintf( __( 'Its size "%s" no longer exists.', 'ad-network' ), $label );
@@ -166,19 +171,19 @@ final class TodoHub {
 			if ( Ads::TYPE_HTML === $creative['type'] ) {
 				if ( '' === trim( $creative['html'] ) ) {
 					/* translators: %s: ad size */
-					$problems[] = sprintf( __( '%s: the HTML is empty.', 'ad-network' ), $label );
+					$problems[] = sprintf( __( '%s: the HTML is empty.', 'ad-network' ), $version_label );
 					$ok         = false;
 				}
 				if ( $creative['third_party'] && ! $scripts ) {
 					/* translators: %s: ad size */
-					$problems[] = sprintf( __( '%s: it has third-party code, which Ads → Settings doesn’t allow.', 'ad-network' ), $label );
+					$problems[] = sprintf( __( '%s: it has third-party code, which Ads → Settings doesn’t allow.', 'ad-network' ), $version_label );
 					$ok         = false;
 				}
 			} else {
 				$images = true;
 				if ( $creative['image_id'] <= 0 ) {
 					/* translators: %s: ad size */
-					$problems[] = sprintf( __( '%s: no image is chosen.', 'ad-network' ), $label );
+					$problems[] = sprintf( __( '%s: no image is chosen.', 'ad-network' ), $version_label );
 					$ok         = false;
 				}
 			}
@@ -186,6 +191,7 @@ final class TodoHub {
 				++$showable;
 			}
 		}
+		$problems = array_values( array_unique( $problems ) ); // A size turned off is said once.
 		if ( $images && '' === Ads::clickUrl( $ad_id ) ) {
 			$problems[] = __( 'It has no link: choose a cloaked link or enter a web address. Its image sizes don’t show until then.', 'ad-network' );
 		}

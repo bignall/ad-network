@@ -172,7 +172,7 @@ final class Rest {
 				}
 				$ad_id          = $pick['ad'];
 				$used[ $ad_id ] = true;
-				$html           = Renderer::render( $ad_id, $pick['size'] );
+				$html           = Renderer::render( $ad_id, $pick['creative'] );
 				if ( '' === $html ) {
 					continue;
 				}
@@ -183,7 +183,8 @@ final class Rest {
 					'html'       => $html,
 					'token'      => $serve_id ? Tokens::issue( $serve_id, $ad_id ) : '',
 					'size'       => $pick['size'],
-					'thirdParty' => Ads::isThirdParty( $ad_id, $pick['size'] ),
+					'version'    => $pick['creative'],
+					'thirdParty' => Ads::isThirdParty( $ad_id, $pick['creative'] ),
 				);
 				break;
 			}

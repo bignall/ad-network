@@ -207,6 +207,7 @@ final class Importer {
 				if ( Ads::TYPE_HTML === $raw_size['type'] ) {
 					$html        = Ads::sanitizeHtml( $raw_size['html'], $active );
 					$creatives[] = array(
+						'id'          => $raw_size['id'],
 						'size'        => $size,
 						'type'        => Ads::TYPE_HTML,
 						'html'        => $html,
@@ -224,6 +225,7 @@ final class Importer {
 					continue;
 				}
 				$creatives[] = array(
+					'id'       => $raw_size['id'],
 					'size'     => $size,
 					'type'     => Ads::TYPE_IMAGE,
 					'image_id' => $image,
@@ -284,7 +286,6 @@ final class Importer {
 			'sizes'      => array(),
 		);
 		$rows = is_array( $raw['sizes'] ?? null ) ? $raw['sizes'] : array( $raw );
-		$seen = array();
 		foreach ( $rows as $row ) {
 			if ( ! is_array( $row ) || count( $ad['sizes'] ) >= Ads::MAX_SIZES ) {
 				continue;
@@ -293,11 +294,6 @@ final class Importer {
 			if ( null === $size ) {
 				continue;
 			}
-			$dims = $size['size']['key'] . '|' . $size['size']['width'] . 'x' . $size['size']['height'];
-			if ( isset( $seen[ $dims ] ) ) {
-				continue;
-			}
-			$seen[ $dims ]  = true;
 			$ad['sizes'][] = $size;
 		}
 		return '' !== $ad['uid'] && $ad['sizes'] ? $ad : null;
@@ -313,6 +309,8 @@ final class Importer {
 	private static function cleanSize( array $row, bool $has_link ): ?array {
 		$size = is_array( $row['size'] ?? null ) ? $row['size'] : array();
 		$out  = array(
+			// Kept, so a synced copy's versions keep their ids from one sync to the next.
+			'id'          => substr( (string) preg_replace( '/[^a-z0-9]/', '', strtolower( is_scalar( $row['id'] ?? null ) ? (string) $row['id'] : '' ) ), 0, 16 ),
 			'size'        => array(
 				'key'    => substr( (string) preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) ( $size['key'] ?? '' ) ) ), 0, 40 ),
 				'label'  => substr( wp_strip_all_tags( (string) ( $size['label'] ?? '' ) ), 0, 100 ),

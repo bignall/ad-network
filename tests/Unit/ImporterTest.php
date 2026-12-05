@@ -76,7 +76,7 @@ final class ImporterTest extends TestCase {
 				'size'  => array( 'key' => 'leaderboard' ),
 				'image' => array( 'url' => 'https://a.example/x.png' ),
 				'sizes' => array(
-					array( 'size' => array( 'key' => 'leaderboard', 'width' => 728, 'height' => 90 ), 'type' => 'image', 'image' => array( 'url' => 'https://a.example/x.png' ) ),
+					array( 'id' => '3F9C!', 'size' => array( 'key' => 'leaderboard', 'width' => 728, 'height' => 90 ), 'type' => 'image', 'image' => array( 'url' => 'https://a.example/x.png' ) ),
 					array( 'size' => array( 'key' => 'medium_rectangle', 'width' => 300, 'height' => 250 ), 'type' => 'html', 'html' => '<p>Hi</p>', 'third_party' => true ),
 					array( 'size' => array( 'key' => 'square' ), 'type' => 'image', 'image' => array() ),
 					array( 'size' => array( 'key' => 'leaderboard', 'width' => 728, 'height' => 90 ), 'type' => 'html', 'html' => 'twice' ),
@@ -84,9 +84,10 @@ final class ImporterTest extends TestCase {
 				),
 			)
 		);
-		$this->assertSame( array( 'leaderboard', 'medium_rectangle' ), array_map( static fn ( $s ) => $s['size']['key'], $ad['sizes'] ) );
-		$this->assertSame( array( 'image', 'html' ), array_column( $ad['sizes'], 'type' ) );
+		$this->assertSame( array( 'leaderboard', 'medium_rectangle', 'leaderboard' ), array_map( static fn ( $s ) => $s['size']['key'], $ad['sizes'] ), 'A size can come more than once.' );
+		$this->assertSame( array( 'image', 'html', 'html' ), array_column( $ad['sizes'], 'type' ) );
 		$this->assertTrue( $ad['sizes'][1]['third_party'] );
+		$this->assertSame( array( '3f9c', '', '' ), array_column( $ad['sizes'], 'id' ), 'Version ids kept, cleaned.' );
 	}
 
 	public function test_incomplete_ads_are_refused(): void {

@@ -1,14 +1,17 @@
 <?php
 /**
  * The "Ad" post type: one ad in one or more sizes. Each size is an image (with alt text) or a piece
- * of HTML; the link, star rating and categories belong to the whole ad.
+ * of HTML; the link, star rating and categories belong to the whole ad. A size can be used more
+ * than once (three 250×250 images, say), and each entry is then a version shown in rotation.
  *
- * A spot of a size can show any ad that has that size; an "any size" spot shows one of the ad's
- * sizes at random. Published ads are in rotation; drafts are paused.
+ * A spot of a size can show any ad that has that size, in one of its versions of that size at
+ * random; an "any size" spot shows one of all its versions at random. Published ads are in
+ * rotation; drafts are paused.
  *
- * The sizes are kept in one meta value, _adn_sizes:
+ * The sizes are kept in one meta value, _adn_sizes. Each entry has an id that stays the same when
+ * others are added, removed or reordered (for counting views of each version later):
  *
- *   [ { size: "leaderboard", type: "image", image_id: 12, alt: "...", html: "", third_party: 0 }, ... ]
+ *   [ { id: "3f9c1a2b", size: "leaderboard", type: "image", image_id: 12, alt: "...", html: "", third_party: 0 }, ... ]
  *
  * Ads saved before 0.13.0 kept one size in separate meta (_adn_size, _adn_type, ...): they're
  * converted on upgrade, and read as one-size ads until then.
@@ -44,7 +47,7 @@ final class Ads {
 	/** Most sizes one ad can have. */
 	public const MAX_SIZES = 20;
 
-	private const CACHE_KEY = 'adn_servable_v2';
+	private const CACHE_KEY = 'adn_servable_v3';
 
 	public const META = array(
 		'size'        => '_adn_size',        // Size key, see Sizes.
@@ -223,11 +226,17 @@ final class Ads {
 	}
 
 	/**
-	 * Save the ad's sizes (already cleaned: HTML through sanitizeHtml()). One entry per size.
+	 * Save the ad's sizes (already cleaned: HTML through sanitizeHtml()). Entries without an id get
+	 * a new one.
 	 *
 	 * @param list<array<string, mixed>> $creatives Sizes.
 	 */
 	public static function setCreatives( int $ad_id, array $creatives ): void {
+		foreach ( $creatives as $i => $row ) {
+			if ( is_array( $row ) && '' === self::cleanId( $row['id'] ?? '' ) ) {
+				$creatives[ $i ]['id'] = bin2hex( random_bytes( 4 ) );
+			}
+		}
 		// update_post_meta() unslashes, which would eat backslashes in HTML.
 		update_post_meta( $ad_id, self::SIZES_META, wp_slash( self::cleanCreatives( $creatives ) ) );
 		// The single-size meta from before 0.13.0 is left alone (it's ignored once this is saved), so
@@ -264,25 +273,35 @@ final class Ads {
 	}
 
 	/**
-	 * Sizes in a standard shape: known fields, one entry per size key, at most MAX_SIZES.
+	 * Sizes in a standard shape: known fields, at most MAX_SIZES. A size can appear more than once.
+	 * An entry with a missing or repeated id gets one from its position ("c0", "c1"...), the same
+	 * on every read, until it's saved.
 	 *
 	 * @param array<mixed> $rows Sizes.
-	 * @return list<array{size: string, type: string, image_id: int, alt: string, html: string, third_party: int}>
+	 * @return list<array{id: string, size: string, type: string, image_id: int, alt: string, html: string, third_party: int}>
 	 */
 	public static function cleanCreatives( array $rows ): array {
-		$out  = array();
-		$seen = array();
-		foreach ( $rows as $row ) {
+		$out = array();
+		$ids = array();
+		foreach ( array_values( $rows ) as $i => $row ) {
 			if ( ! is_array( $row ) ) {
 				continue;
 			}
 			$size = substr( (string) preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) ( $row['size'] ?? '' ) ) ), 0, 40 );
-			if ( '' === $size || isset( $seen[ $size ] ) || count( $out ) >= self::MAX_SIZES ) {
+			if ( '' === $size || count( $out ) >= self::MAX_SIZES ) {
 				continue;
 			}
-			$seen[ $size ] = true;
-			$html          = self::TYPE_HTML === ( $row['type'] ?? '' );
-			$out[]         = array(
+			$id = self::cleanId( $row['id'] ?? '' );
+			if ( '' === $id || isset( $ids[ $id ] ) ) {
+				$id = 'c' . $i;
+				while ( isset( $ids[ $id ] ) ) {
+					$id .= 'x';
+				}
+			}
+			$ids[ $id ] = true;
+			$html       = self::TYPE_HTML === ( $row['type'] ?? '' );
+			$out[]      = array(
+				'id'          => $id,
 				'size'        => $size,
 				'type'        => $html ? self::TYPE_HTML : self::TYPE_IMAGE,
 				'image_id'    => $html ? 0 : max( 0, (int) ( $row['image_id'] ?? 0 ) ),
@@ -295,13 +314,13 @@ final class Ads {
 	}
 
 	/**
-	 * One of the ad's sizes, or null if it doesn't have it.
+	 * One of the ad's sizes by its id, or null if it doesn't have it.
 	 *
-	 * @return array{size: string, type: string, image_id: int, alt: string, html: string, third_party: int}|null
+	 * @return array{id: string, size: string, type: string, image_id: int, alt: string, html: string, third_party: int}|null
 	 */
-	public static function creative( int $ad_id, string $size ): ?array {
+	public static function creative( int $ad_id, string $creative_id ): ?array {
 		foreach ( self::creatives( $ad_id ) as $creative ) {
-			if ( $creative['size'] === $size ) {
+			if ( $creative['id'] === $creative_id ) {
 				return $creative;
 			}
 		}
@@ -309,12 +328,17 @@ final class Ads {
 	}
 
 	/**
-	 * Size keys the ad has.
+	 * Size keys the ad has, each once.
 	 *
 	 * @return list<string>
 	 */
 	public static function sizes( int $ad_id ): array {
-		return array_column( self::creatives( $ad_id ), 'size' );
+		return array_values( array_unique( array_column( self::creatives( $ad_id ), 'size' ) ) );
+	}
+
+	/** An entry id as stored: lowercase letters and digits, up to 16. */
+	private static function cleanId( mixed $id ): string {
+		return is_scalar( $id ) ? substr( (string) preg_replace( '/[^a-z0-9]/', '', strtolower( (string) $id ) ), 0, 16 ) : '';
 	}
 
 	/**
@@ -343,10 +367,10 @@ final class Ads {
 		return max( self::MIN_RATING, min( self::MAX_RATING, $rating ) );
 	}
 
-	/** Whether the ad (or one size of it) carries third-party code. */
-	public static function isThirdParty( int $ad_id, string $size = '' ): bool {
+	/** Whether the ad (or one size of it, by id) carries third-party code. */
+	public static function isThirdParty( int $ad_id, string $creative_id = '' ): bool {
 		foreach ( self::creatives( $ad_id ) as $creative ) {
-			if ( ( '' === $size || $creative['size'] === $size ) && $creative['third_party'] ) {
+			if ( ( '' === $creative_id || $creative['id'] === $creative_id ) && $creative['third_party'] ) {
 				return true;
 			}
 		}
@@ -400,11 +424,11 @@ final class Ads {
 	}
 
 	/**
-	 * Ads that can be served right now, each with the sizes it can be served in: published, sizes
-	 * that are complete and turned on, and (for third-party code) allowed by the site. Cached until
-	 * an ad or the settings change.
+	 * Ads that can be served right now, each with the versions it can be served in (and their sizes,
+	 * each once): published, versions that are complete and turned on, and (for third-party code)
+	 * allowed by the site. Cached until an ad or the settings change.
 	 *
-	 * @return list<array{id: int, sizes: list<string>, weight: int, categories: list<string>}>
+	 * @return list<array{id: int, sizes: list<string>, creatives: list<array{id: string, size: string}>, weight: int, categories: list<string>}>
 	 */
 	public static function servable(): array {
 		$cached = get_transient( self::CACHE_KEY );
@@ -429,18 +453,22 @@ final class Ads {
 		$out     = array();
 		foreach ( $ids as $id ) {
 			$id    = (int) $id;
-			$sizes = array();
+			$creatives = array();
 			foreach ( self::creatives( $id ) as $creative ) {
 				if ( Sizes::isEnabled( $creative['size'] ) && self::creativeComplete( $id, $creative ) && ( $scripts || ! $creative['third_party'] ) ) {
-					$sizes[] = $creative['size'];
+					$creatives[] = array(
+						'id'   => $creative['id'],
+						'size' => $creative['size'],
+					);
 				}
 			}
-			if ( ! $sizes ) {
+			if ( ! $creatives ) {
 				continue;
 			}
 			$out[] = array(
 				'id'         => $id,
-				'sizes'      => $sizes,
+				'sizes'      => array_values( array_unique( array_column( $creatives, 'size' ) ) ),
+				'creatives'  => $creatives,
 				'weight'     => self::rating( $id ),
 				'categories' => self::categories( $id ),
 			);
