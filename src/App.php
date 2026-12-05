@@ -26,6 +26,7 @@ final class App {
 		Settings::init();
 		Rest::init();
 		Sources\Sources::init();
+		Sources\RandomPosts::init();
 		Serving\Frontend::init();
 		Serving\Shortcode::init();
 		Serving\Block::init();

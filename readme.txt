@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.5.2
+Stable tag: 0.6.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,9 +18,14 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * A spot shows ads of any size from its category, or only one size with the space reserved so the page doesn't move.
 * Automatic header, footer, in-content and sidebar placements, with a separate size for phones.
 * Random rotation that works with page caches; the same ad never shows twice on a page.
+* Random posts in any post loop: add adn_random = true to an Etch WP Query loop (or any WP_Query) and it shows a random pick of its posts, newer ones more likely.
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.6.0 =
+* Random posts for post loops: add the argument adn_random = true to an Etch WP Query loop, or any WP_Query, and it shows a random pick of the posts it would find, with newer ones more likely. The loop's own filters (post type, category...) still apply. Set how many of the newest to pick from, the half-life and the order under Ads → Settings → Content sources → Random posts.
+* [adn_slot source="adn/posts" count="3"] shows the same pick as a simple list of links.
 
 = 0.5.2 =
 * Content sources show the items they pick in random order, so the newest aren't always on top. Newer items are still more likely to be picked. To go back to newest first, choose it under Ads → Settings → Content sources.

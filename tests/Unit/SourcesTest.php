@@ -123,4 +123,13 @@ final class SourcesTest extends TestCase {
 		}
 		$this->assertCount( 6, $seen, 'All six orders of three items turn up.' );
 	}
+
+	public function test_random_posts_argument_values(): void {
+		foreach ( array( true, 1, '1', 'true', 'TRUE', 'yes', 'on' ) as $yes ) {
+			$this->assertTrue( \AdNetwork\Sources\RandomPosts::wanted( $yes ), var_export( $yes, true ) );
+		}
+		foreach ( array( false, 0, '0', '', 'false', 'no', null ) as $no ) {
+			$this->assertFalse( \AdNetwork\Sources\RandomPosts::wanted( $no ), var_export( $no, true ) );
+		}
+	}
 }
