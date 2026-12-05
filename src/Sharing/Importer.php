@@ -176,14 +176,6 @@ final class Importer {
 				++$result['unchanged'];
 				continue;
 			}
-			$size = self::size( $ad['size'] );
-			if ( '' === $size ) {
-				++$result['skipped'];
-				/* translators: %s: ad title */
-				$result['errors'][] = sprintf( __( '%s: its size couldn\'t be added, skipped.', 'ad-network' ), $label );
-				continue;
-			}
-
 			$postarr = array(
 				'post_type'  => Ads::POST_TYPE,
 				'post_title' => $label,
@@ -203,30 +195,51 @@ final class Importer {
 			}
 			$id = (int) $id;
 
-			if ( Ads::TYPE_HTML === $ad['type'] ) {
-				$html = Ads::sanitizeHtml( $ad['html'], $active );
-				Ads::setMeta( $id, 'type', Ads::TYPE_HTML );
-				Ads::setMeta( $id, 'html', wp_slash( $html ) );
-				Ads::setMeta( $id, 'third_party', Ads::containsActiveCode( $html ) ? 1 : 0 );
-				if ( $ad['third_party'] && ! $active ) {
-					/* translators: %s: ad title */
-					$result['errors'][] = sprintf( __( '%s: its ad code was cleaned, since this site doesn\'t allow third-party ad code (Ads → Settings → General).', 'ad-network' ), $label );
+			// Each of its sizes: the size here (added if needed), and its image or HTML.
+			$creatives = array();
+			foreach ( $ad['sizes'] as $raw_size ) {
+				$size = self::size( $raw_size['size'] );
+				if ( '' === $size ) {
+					/* translators: 1: ad title, 2: size, e.g. "300×250" */
+					$result['errors'][] = sprintf( __( '%1$s: its %2$s size couldn\'t be added, so that size was left out.', 'ad-network' ), $label, $raw_size['size']['width'] . '×' . $raw_size['size']['height'] );
+					continue;
 				}
-			} else {
-				$image = self::image( $ad['image'], $id, $connection );
-				if ( is_wp_error( $image ) ) {
-					if ( ! $existing ) {
-						wp_delete_post( $id, true );
+				if ( Ads::TYPE_HTML === $raw_size['type'] ) {
+					$html        = Ads::sanitizeHtml( $raw_size['html'], $active );
+					$creatives[] = array(
+						'size'        => $size,
+						'type'        => Ads::TYPE_HTML,
+						'html'        => $html,
+						'third_party' => Ads::containsActiveCode( $html ) ? 1 : 0,
+					);
+					if ( $raw_size['third_party'] && ! $active ) {
+						/* translators: %s: ad title */
+						$result['errors'][] = sprintf( __( '%s: its ad code was cleaned, since this site doesn\'t allow third-party ad code (Ads → Settings → General).', 'ad-network' ), $label );
 					}
-					++$result['skipped'];
+					continue;
+				}
+				$image = self::image( $raw_size['image'], $id, $connection );
+				if ( is_wp_error( $image ) ) {
 					$result['errors'][] = $label . ': ' . $image->get_error_message();
 					continue;
 				}
-				Ads::setMeta( $id, 'type', Ads::TYPE_IMAGE );
-				Ads::setMeta( $id, 'image_id', $image );
-				Ads::setMeta( $id, 'alt', $ad['image']['alt'] );
+				$creatives[] = array(
+					'size'     => $size,
+					'type'     => Ads::TYPE_IMAGE,
+					'image_id' => $image,
+					'alt'      => $raw_size['image']['alt'],
+				);
 			}
-			Ads::setMeta( $id, 'size', $size );
+			if ( ! $creatives ) {
+				if ( ! $existing ) {
+					wp_delete_post( $id, true );
+				}
+				++$result['skipped'];
+				/* translators: %s: ad title */
+				$result['errors'][] = sprintf( __( '%s: none of its sizes could be added, skipped.', 'ad-network' ), $label );
+				continue;
+			}
+			Ads::setCreatives( $id, $creatives );
 			Ads::setMeta( $id, 'url', $ad['url'] );
 			Ads::setMeta( $id, 'rating', $ad['rating'] );
 			update_post_meta( $id, self::META_UID, $ad['uid'] );
@@ -255,18 +268,51 @@ final class Importer {
 	}
 
 	/**
-	 * An ad from a feed, cleaned, or null if it's missing something it needs.
+	 * An ad from a feed, cleaned, or null if it's missing something it needs. Its sizes come from
+	 * "sizes", or for feeds from before 0.13.0 from the ad's own size, type, image or html fields.
+	 * Sizes that are incomplete are left out.
 	 *
 	 * @param array<string, mixed> $raw Ad.
-	 * @return array{uid: string, type: string, size: array{key: string, label: string, width: int, height: int, format: string}, url: string, rating: int, categories: list<string>, third_party: bool, html: string, image: array{url: string, alt: string, name: string, data: string}}|null
+	 * @return array{uid: string, url: string, rating: int, categories: list<string>, sizes: list<array{size: array{key: string, label: string, width: int, height: int, format: string}, type: string, third_party: bool, html: string, image: array{url: string, alt: string, name: string, data: string}}>}|null
 	 */
 	public static function clean( array $raw ): ?array {
-		$uid  = substr( (string) preg_replace( '/[^A-Za-z0-9.:\/_\-]/', '', (string) ( $raw['uid'] ?? '' ) ), 0, 200 );
-		$type = Ads::TYPE_HTML === ( $raw['type'] ?? '' ) ? Ads::TYPE_HTML : Ads::TYPE_IMAGE;
-		$size = is_array( $raw['size'] ?? null ) ? $raw['size'] : array();
 		$ad   = array(
-			'uid'         => $uid,
-			'type'        => $type,
+			'uid'        => substr( (string) preg_replace( '/[^A-Za-z0-9.:\/_\-]/', '', (string) ( $raw['uid'] ?? '' ) ), 0, 200 ),
+			'url'        => (string) esc_url_raw( (string) ( $raw['url'] ?? '' ), array( 'http', 'https' ) ),
+			'rating'     => Ads::clampRating( (int) ( $raw['rating'] ?? Ads::DEFAULT_RATING ) ),
+			'categories' => array_values( array_unique( array_filter( array_map( static fn ( $c ): string => sanitize_title( (string) $c ), (array) ( $raw['categories'] ?? array() ) ) ) ) ),
+			'sizes'      => array(),
+		);
+		$rows = is_array( $raw['sizes'] ?? null ) ? $raw['sizes'] : array( $raw );
+		$seen = array();
+		foreach ( $rows as $row ) {
+			if ( ! is_array( $row ) || count( $ad['sizes'] ) >= Ads::MAX_SIZES ) {
+				continue;
+			}
+			$size = self::cleanSize( $row, '' !== $ad['url'] );
+			if ( null === $size ) {
+				continue;
+			}
+			$dims = $size['size']['key'] . '|' . $size['size']['width'] . 'x' . $size['size']['height'];
+			if ( isset( $seen[ $dims ] ) ) {
+				continue;
+			}
+			$seen[ $dims ]  = true;
+			$ad['sizes'][] = $size;
+		}
+		return '' !== $ad['uid'] && $ad['sizes'] ? $ad : null;
+	}
+
+	/**
+	 * One size of an ad from a feed, cleaned, or null if it's incomplete.
+	 *
+	 * @param array<string, mixed> $row      Size.
+	 * @param bool                 $has_link Whether the ad has a link (image sizes need one).
+	 * @return array{size: array{key: string, label: string, width: int, height: int, format: string}, type: string, third_party: bool, html: string, image: array{url: string, alt: string, name: string, data: string}}|null
+	 */
+	private static function cleanSize( array $row, bool $has_link ): ?array {
+		$size = is_array( $row['size'] ?? null ) ? $row['size'] : array();
+		$out  = array(
 			'size'        => array(
 				'key'    => substr( (string) preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) ( $size['key'] ?? '' ) ) ), 0, 40 ),
 				'label'  => substr( wp_strip_all_tags( (string) ( $size['label'] ?? '' ) ), 0, 100 ),
@@ -274,25 +320,23 @@ final class Importer {
 				'height' => max( 0, min( Sizes::MAX_DIMENSION, (int) ( $size['height'] ?? 0 ) ) ),
 				'format' => substr( (string) preg_replace( '/[^a-z_]/', '', (string) ( $size['format'] ?? '' ) ), 0, 20 ),
 			),
-			'url'         => (string) esc_url_raw( (string) ( $raw['url'] ?? '' ), array( 'http', 'https' ) ),
-			'rating'      => Ads::clampRating( (int) ( $raw['rating'] ?? Ads::DEFAULT_RATING ) ),
-			'categories'  => array_values( array_unique( array_filter( array_map( static fn ( $c ): string => sanitize_title( (string) $c ), (array) ( $raw['categories'] ?? array() ) ) ) ) ),
-			'third_party' => ! empty( $raw['third_party'] ),
-			'html'        => (string) ( $raw['html'] ?? '' ),
+			'type'        => Ads::TYPE_HTML === ( $row['type'] ?? '' ) ? Ads::TYPE_HTML : Ads::TYPE_IMAGE,
+			'third_party' => ! empty( $row['third_party'] ),
+			'html'        => (string) ( $row['html'] ?? '' ),
 			'image'       => array(
-				'url'  => (string) esc_url_raw( (string) ( $raw['image']['url'] ?? '' ), array( 'http', 'https' ) ),
-				'alt'  => sanitize_text_field( (string) ( $raw['image']['alt'] ?? '' ) ),
-				'name' => sanitize_file_name( (string) ( $raw['image']['name'] ?? '' ) ),
-				'data' => (string) ( $raw['image']['data'] ?? '' ),
+				'url'  => (string) esc_url_raw( (string) ( $row['image']['url'] ?? '' ), array( 'http', 'https' ) ),
+				'alt'  => sanitize_text_field( (string) ( $row['image']['alt'] ?? '' ) ),
+				'name' => sanitize_file_name( (string) ( $row['image']['name'] ?? '' ) ),
+				'data' => (string) ( $row['image']['data'] ?? '' ),
 			),
 		);
-		if ( '' === $uid || ( '' === $ad['size']['key'] && ( $ad['size']['width'] < 1 || $ad['size']['height'] < 1 ) ) ) {
+		if ( '' === $out['size']['key'] && ( $out['size']['width'] < 1 || $out['size']['height'] < 1 ) ) {
 			return null;
 		}
-		if ( Ads::TYPE_HTML === $type ) {
-			return '' !== trim( $ad['html'] ) ? $ad : null;
+		if ( Ads::TYPE_HTML === $out['type'] ) {
+			return '' !== trim( $out['html'] ) ? $out : null;
 		}
-		return '' !== $ad['url'] && ( '' !== $ad['image']['url'] || '' !== $ad['image']['data'] ) ? $ad : null;
+		return $has_link && ( '' !== $out['image']['url'] || '' !== $out['image']['data'] ) ? $out : null;
 	}
 
 	/**

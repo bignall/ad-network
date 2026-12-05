@@ -8,11 +8,15 @@
  *     "site": { "name": "...", "url": "https://..." }, "generated": "2026-12-05T10:00:00+00:00",
  *     "categories": [ { "slug": "hero", "name": "Hero" } ],
  *     "ads": [ {
- *       "uid": "example.com:42", "title": "...", "type": "image" | "html",
- *       "size": { "key": "medium_rectangle", "label": "Medium Rectangle", "width": 300, "height": 250, "format": "rectangle" },
- *       "image": { "url": "https://...", "alt": "...", "name": "banner.png", "data": "<base64, file export only>" },
- *       "html": "...", "url": "https://...", "rating": 4, "categories": [ "hero" ],
- *       "third_party": false, "modified": "2026-12-01T09:00:00+00:00"
+ *       "uid": "example.com:42", "title": "...", "url": "https://...", "rating": 4,
+ *       "categories": [ "hero" ], "modified": "2026-12-01T09:00:00+00:00",
+ *       "sizes": [ {
+ *         "size": { "key": "medium_rectangle", "label": "Medium Rectangle", "width": 300, "height": 250, "format": "rectangle" },
+ *         "type": "image" | "html", "third_party": false,
+ *         "image": { "url": "https://...", "alt": "...", "name": "banner.png", "data": "<base64, file export only>" },
+ *         "html": "..."
+ *       } ],
+ *       ...and the first size's size, type, third_party and image or html (the shape before 0.13.0)
  *     } ]
  *   }
  *
@@ -108,47 +112,72 @@ final class Feed {
 	}
 
 	/**
-	 * One ad, or null if it isn't complete.
+	 * One ad, or null if none of its sizes can be shown.
+	 *
+	 * The ad's sizes are in "sizes". The first is also given in the ad's own size, type, image or
+	 * html and third_party fields, the shape before 0.13.0, so older sites import that one.
 	 *
 	 * @return array<string, mixed>|null
 	 */
 	public static function ad( int $id, bool $embed = false ): ?array {
-		if ( ! Ads::isComplete( $id ) ) {
-			return null;
+		$sizes = array();
+		foreach ( Ads::creatives( $id ) as $creative ) {
+			if ( ! Ads::creativeComplete( $id, $creative ) ) {
+				continue;
+			}
+			$entry = self::size( $creative, $embed );
+			if ( null !== $entry ) {
+				$sizes[] = $entry;
+			}
 		}
-		$key  = Ads::meta( $id, 'size' );
-		$size = Sizes::get( $key );
-		if ( ! $size ) {
+		if ( ! $sizes ) {
 			return null;
 		}
 		$post = get_post( $id );
-		$type = Ads::type( $id );
-		$out  = array(
-			'uid'         => self::siteId() . ':' . $id,
-			'title'       => (string) get_the_title( $id ),
-			'type'        => $type,
+		return array_merge(
+			array(
+				'uid'        => self::siteId() . ':' . $id,
+				'title'      => (string) get_the_title( $id ),
+				'url'        => Ads::clickUrl( $id ),
+				'rating'     => Ads::rating( $id ),
+				'categories' => Ads::categories( $id ),
+				'modified'   => $post ? (string) get_post_modified_time( 'c', true, $post ) : '',
+				'sizes'      => $sizes,
+			),
+			$sizes[0]
+		);
+	}
+
+	/**
+	 * One size of an ad, or null if its size or image is missing.
+	 *
+	 * @param array{size: string, type: string, image_id: int, alt: string, html: string, third_party: int} $creative Size.
+	 * @return array<string, mixed>|null
+	 */
+	private static function size( array $creative, bool $embed ): ?array {
+		$size = Sizes::get( $creative['size'] );
+		if ( ! $size ) {
+			return null;
+		}
+		$out = array(
 			'size'        => array(
-				'key'    => $key,
+				'key'    => $creative['size'],
 				'label'  => (string) $size['label'],
 				'width'  => (int) $size['width'],
 				'height' => (int) $size['height'],
 				'format' => (string) $size['format'],
 			),
-			'url'         => Ads::clickUrl( $id ),
-			'rating'      => Ads::rating( $id ),
-			'categories'  => Ads::categories( $id ),
-			'third_party' => Ads::isThirdParty( $id ),
-			'modified'    => $post ? (string) get_post_modified_time( 'c', true, $post ) : '',
+			'type'        => $creative['type'],
+			'third_party' => (bool) $creative['third_party'],
 		);
-		if ( Ads::TYPE_HTML === $type ) {
-			$out['html'] = Ads::meta( $id, 'html' );
+		if ( Ads::TYPE_HTML === $creative['type'] ) {
+			$out['html'] = $creative['html'];
 			return $out;
 		}
-		$image_id = (int) Ads::meta( $id, 'image_id' );
-		$file     = (string) get_attached_file( $image_id );
-		$image    = array(
-			'url'  => (string) wp_get_attachment_image_url( $image_id, 'full' ),
-			'alt'  => Ads::meta( $id, 'alt' ),
+		$file  = (string) get_attached_file( $creative['image_id'] );
+		$image = array(
+			'url'  => (string) wp_get_attachment_image_url( $creative['image_id'], 'full' ),
+			'alt'  => $creative['alt'],
 			'name' => '' !== $file ? wp_basename( $file ) : '',
 		);
 		if ( '' === $image['url'] ) {

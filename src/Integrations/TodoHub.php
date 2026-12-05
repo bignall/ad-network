@@ -142,29 +142,55 @@ final class TodoHub {
 	public static function problems( int $ad_id ): array {
 		$problems = array();
 		$urgent   = false;
-		$size     = Ads::meta( $ad_id, 'size' );
+		$creatives = Ads::creatives( $ad_id );
+		$scripts   = Settings::scriptsAllowed();
+		$showable  = 0;
+		$images    = false;
 
-		if ( ! Sizes::exists( $size ) ) {
-			$problems[] = __( 'No ad size is chosen, so it never shows.', 'ad-network' );
-		} elseif ( ! Sizes::isEnabled( $size ) ) {
-			/* translators: %s: ad size, e.g. "Leaderboard (728×90)". */
-			$problems[] = sprintf( __( 'Its size, %s, is turned off in Ads → Settings, so it never shows.', 'ad-network' ), Sizes::label( $size ) );
+		if ( ! $creatives ) {
+			$problems[] = __( 'It has no sizes, so it never shows.', 'ad-network' );
 		}
-
-		if ( Ads::TYPE_HTML === Ads::type( $ad_id ) ) {
-			if ( '' === trim( Ads::meta( $ad_id, 'html' ) ) ) {
-				$problems[] = __( 'The HTML is empty, so it never shows.', 'ad-network' );
+		foreach ( $creatives as $creative ) {
+			$size  = $creative['size'];
+			$label = Sizes::exists( $size ) ? Sizes::label( $size ) : $size;
+			$ok    = true;
+			if ( ! Sizes::exists( $size ) ) {
+				/* translators: %s: size key */
+				$problems[] = sprintf( __( 'Its size "%s" no longer exists.', 'ad-network' ), $label );
+				$ok         = false;
+			} elseif ( ! Sizes::isEnabled( $size ) ) {
+				/* translators: %s: ad size, e.g. "Leaderboard (728×90)". */
+				$problems[] = sprintf( __( 'Its size %s is turned off in Ads → Settings.', 'ad-network' ), $label );
+				$ok         = false;
 			}
-			if ( Ads::isThirdParty( $ad_id ) && ! Settings::scriptsAllowed() ) {
-				$problems[] = __( 'It has third-party code, which Ads → Settings doesn’t allow, so it never shows.', 'ad-network' );
+			if ( Ads::TYPE_HTML === $creative['type'] ) {
+				if ( '' === trim( $creative['html'] ) ) {
+					/* translators: %s: ad size */
+					$problems[] = sprintf( __( '%s: the HTML is empty.', 'ad-network' ), $label );
+					$ok         = false;
+				}
+				if ( $creative['third_party'] && ! $scripts ) {
+					/* translators: %s: ad size */
+					$problems[] = sprintf( __( '%s: it has third-party code, which Ads → Settings doesn’t allow.', 'ad-network' ), $label );
+					$ok         = false;
+				}
+			} else {
+				$images = true;
+				if ( $creative['image_id'] <= 0 ) {
+					/* translators: %s: ad size */
+					$problems[] = sprintf( __( '%s: no image is chosen.', 'ad-network' ), $label );
+					$ok         = false;
+				}
 			}
-		} else {
-			if ( (int) Ads::meta( $ad_id, 'image_id' ) <= 0 ) {
-				$problems[] = __( 'No image is chosen, so it never shows.', 'ad-network' );
+			if ( $ok && ( Ads::TYPE_HTML === $creative['type'] || '' !== Ads::clickUrl( $ad_id ) ) ) {
+				++$showable;
 			}
-			if ( '' === Ads::clickUrl( $ad_id ) ) {
-				$problems[] = __( 'It has no link: choose a cloaked link or enter a web address. Until then it never shows.', 'ad-network' );
-			}
+		}
+		if ( $images && '' === Ads::clickUrl( $ad_id ) ) {
+			$problems[] = __( 'It has no link: choose a cloaked link or enter a web address. Its image sizes don’t show until then.', 'ad-network' );
+		}
+		if ( $creatives && 0 === $showable ) {
+			$problems[] = __( 'None of its sizes can be shown, so it never shows.', 'ad-network' );
 		}
 
 		$link_id = (int) Ads::meta( $ad_id, 'link_id' );
@@ -243,7 +269,9 @@ final class TodoHub {
 	public static function emptySlots(): array {
 		$have = array();
 		foreach ( Ads::servable() as $ad ) {
-			$have[ $ad['size'] ] = true;
+			foreach ( $ad['sizes'] as $size ) {
+				$have[ $size ] = true;
+			}
 		}
 		$empty = array();
 		foreach ( Placements::all() as $key => $placement ) {

@@ -1,6 +1,6 @@
 <?php
 /**
- * The ad edit screen: size, image or HTML creative, link and star rating.
+ * The ad edit screen: its sizes (each an image or HTML), link and star rating.
  *
  * @package AdNetwork
  */
@@ -52,7 +52,8 @@ final class AdEditor {
 				'i18n'       => array(
 					'chooseImage' => __( 'Choose ad image', 'ad-network' ),
 					'useImage'    => __( 'Use this image', 'ad-network' ),
-					'mismatch'    => __( 'This image is %1$s×%2$s; the ad size is %3$s×%4$s. It will be scaled to fit.', 'ad-network' ),
+					'mismatch'    => __( 'This image is %1$s×%2$s; the size is %3$s×%4$s. It will be scaled to fit.', 'ad-network' ),
+					'removeLast'  => __( 'An ad needs at least one size. Choose a different size or image instead.', 'ad-network' ),
 				),
 			)
 		);
@@ -67,94 +68,35 @@ final class AdEditor {
 
 	public static function render( \WP_Post $post ): void {
 		$id        = $post->ID;
-		$size      = Ads::meta( $id, 'size' );
-		$type      = Ads::type( $id );
-		$image_id  = (int) Ads::meta( $id, 'image_id' );
+		$creatives = Ads::creatives( $id );
 		$link_id   = (int) Ads::meta( $id, 'link_id' );
-		$enabled   = Sizes::enabled();
 		$can_code  = Settings::scriptsAllowed() && current_user_can( 'unfiltered_html' );
 		$cloaker   = LinkCloaker::enabled();
 		$links     = $cloaker ? LinkCloaker::choices() : array();
 		$rating    = Ads::rating( $id );
-		$image_src = $image_id ? wp_get_attachment_image_url( $image_id, 'full' ) : '';
-		$image     = $image_id ? wp_get_attachment_metadata( $image_id ) : array();
+		if ( ! $creatives ) {
+			$creatives = array( array( 'size' => '', 'type' => Ads::TYPE_IMAGE, 'image_id' => 0, 'alt' => '', 'html' => '', 'third_party' => 0 ) );
+		}
 
 		wp_nonce_field( 'adn_save_ad', self::NONCE );
 		?>
+		<div class="adn-sizes-head">
+			<h3><?php esc_html_e( 'Sizes', 'ad-network' ); ?></h3>
+			<p class="description"><?php esc_html_e( 'Give the ad one or more sizes, each an image or HTML. It can show in spots of any of these sizes, and in "any size" spots for its categories (in one of its sizes, at random). It shows at most once on a page. Turn sizes on or off in Ads → Settings.', 'ad-network' ); ?></p>
+		</div>
+		<div class="adn-sizes" id="adn-sizes" data-next="<?php echo esc_attr( (string) count( $creatives ) ); ?>">
+			<?php
+			foreach ( $creatives as $index => $creative ) {
+				self::renderSize( (string) $index, $creative, $can_code );
+			}
+			?>
+		</div>
+		<p><button type="button" class="button" id="adn-size-add"><?php esc_html_e( '+ Add a size', 'ad-network' ); ?></button></p>
+		<template id="adn-size-template">
+			<?php self::renderSize( '__i__', array( 'size' => '', 'type' => Ads::TYPE_IMAGE, 'image_id' => 0, 'alt' => '', 'html' => '', 'third_party' => 0 ), $can_code ); ?>
+		</template>
+
 		<table class="form-table adn-ad-form" role="presentation">
-			<tr>
-				<th scope="row"><label for="adn-size"><?php esc_html_e( 'Size', 'ad-network' ); ?></label></th>
-				<td>
-					<select id="adn-size" name="adn[size]" required>
-						<option value=""><?php esc_html_e( '— Choose a size —', 'ad-network' ); ?></option>
-						<?php foreach ( Sizes::formats() as $format => $format_label ) : ?>
-							<?php
-							$group = array_filter( Sizes::all(), static fn ( array $s, string $k ): bool => $s['format'] === $format && ( isset( $enabled[ $k ] ) || $k === $size ), ARRAY_FILTER_USE_BOTH );
-							if ( ! $group ) {
-								continue;
-							}
-							?>
-							<optgroup label="<?php echo esc_attr( $format_label ); ?>">
-								<?php foreach ( $group as $key => $s ) : ?>
-									<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $size, $key ); ?>>
-										<?php echo esc_html( Sizes::label( $key ) . ( isset( $enabled[ $key ] ) ? '' : ' — ' . __( 'turned off in Settings', 'ad-network' ) ) ); ?>
-									</option>
-								<?php endforeach; ?>
-							</optgroup>
-						<?php endforeach; ?>
-					</select>
-					<p class="description"><?php esc_html_e( 'The ad is shown in spots of exactly this size, and in "any size" spots for its categories. Turn sizes on or off in Ads → Settings.', 'ad-network' ); ?></p>
-				</td>
-			</tr>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Ad type', 'ad-network' ); ?></th>
-				<td>
-					<label><input type="radio" name="adn[type]" value="image" <?php checked( $type, Ads::TYPE_IMAGE ); ?>> <?php esc_html_e( 'Image', 'ad-network' ); ?></label>
-					&nbsp;&nbsp;
-					<label><input type="radio" name="adn[type]" value="html" <?php checked( $type, Ads::TYPE_HTML ); ?>> <?php esc_html_e( 'HTML', 'ad-network' ); ?></label>
-				</td>
-			</tr>
-			<tr class="adn-type-image">
-				<th scope="row"><?php esc_html_e( 'Image', 'ad-network' ); ?></th>
-				<td>
-					<input type="hidden" id="adn-image-id" name="adn[image_id]" value="<?php echo esc_attr( (string) $image_id ); ?>">
-					<div id="adn-image-preview" class="adn-image-preview">
-						<?php if ( $image_src ) : ?>
-							<img src="<?php echo esc_url( $image_src ); ?>" alt="">
-						<?php endif; ?>
-					</div>
-					<p id="adn-image-warning" class="adn-warning" data-width="<?php echo esc_attr( (string) ( $image['width'] ?? '' ) ); ?>" data-height="<?php echo esc_attr( (string) ( $image['height'] ?? '' ) ); ?>"></p>
-					<button type="button" class="button" id="adn-image-choose"><?php esc_html_e( 'Choose image', 'ad-network' ); ?></button>
-					<button type="button" class="button-link button-link-delete" id="adn-image-remove" <?php echo $image_id ? '' : 'hidden'; ?>><?php esc_html_e( 'Remove', 'ad-network' ); ?></button>
-					<p>
-						<label for="adn-alt"><?php esc_html_e( 'Alt text', 'ad-network' ); ?></label><br>
-						<input type="text" class="regular-text" id="adn-alt" name="adn[alt]" value="<?php echo esc_attr( Ads::meta( $id, 'alt' ) ); ?>">
-					</p>
-				</td>
-			</tr>
-			<tr class="adn-type-html">
-				<th scope="row"><label for="adn-html"><?php esc_html_e( 'HTML', 'ad-network' ); ?></label></th>
-				<td>
-					<textarea id="adn-html" name="adn[html]" rows="12" class="large-text code"><?php echo esc_textarea( Ads::meta( $id, 'html' ) ); ?></textarea>
-					<p class="description">
-						<?php
-						printf(
-							/* translators: 1: {{url}} placeholder, 2: example shortcode */
-							esc_html__( 'Use %1$s wherever you want the ad\'s link below, or link to any affiliate link with %2$s.', 'ad-network' ),
-							'<code>{{url}}</code>',
-							'<code>[alc_link slug="…"]…[/alc_link]</code>'
-						);
-						?>
-					</p>
-					<?php if ( $can_code ) : ?>
-						<p class="description"><?php esc_html_e( 'Third-party ad code (scripts, iframes) is allowed. Ads containing it are served exactly as pasted.', 'ad-network' ); ?></p>
-					<?php elseif ( Settings::scriptsAllowed() ) : ?>
-						<p class="adn-warning"><?php esc_html_e( 'Your account can\'t save scripts or iframes; they will be removed when you save.', 'ad-network' ); ?></p>
-					<?php else : ?>
-						<p class="description"><?php esc_html_e( 'Scripts, iframes and other third-party ad code are removed on save. An administrator can allow them in Ads → Settings.', 'ad-network' ); ?></p>
-					<?php endif; ?>
-				</td>
-			</tr>
 			<tr>
 				<th scope="row"><label for="<?php echo esc_attr( $cloaker ? 'adn-link' : 'adn-url' ); ?>"><?php esc_html_e( 'Link', 'ad-network' ); ?></label></th>
 				<td>
@@ -175,7 +117,7 @@ final class AdEditor {
 						<p class="description"><?php esc_html_e( 'Install Affiliate Link Cloaker to pick from your cloaked, tracked links.', 'ad-network' ); ?></p>
 					<?php endif; ?>
 					<input type="url" class="regular-text" id="adn-url" name="adn[url]" value="<?php echo esc_attr( Ads::meta( $id, 'url' ) ); ?>" placeholder="https://">
-					<p class="description"><?php esc_html_e( 'Image ads need a link. For HTML ads it fills in {{url}}.', 'ad-network' ); ?></p>
+					<p class="description"><?php esc_html_e( 'Used by all the ad\'s sizes: image sizes need it, and HTML sizes put it wherever they have {{url}}.', 'ad-network' ); ?></p>
 				</td>
 			</tr>
 			<tr>
@@ -195,6 +137,92 @@ final class AdEditor {
 			</tr>
 		</table>
 		<p class="description"><?php esc_html_e( 'Publish the ad to put it in rotation. Switch it to Draft to pause it.', 'ad-network' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * One size of the ad: its size, and its image or HTML.
+	 *
+	 * @param string                                                                                       $index    Position in the form ('__i__' in the template).
+	 * @param array{size: string, type: string, image_id: int, alt: string, html: string, third_party: int} $creative The size.
+	 * @param bool                                                                                         $can_code Whether the user may save third-party code.
+	 */
+	private static function renderSize( string $index, array $creative, bool $can_code ): void {
+		$name      = 'adn[sizes][' . $index . ']';
+		$id        = 'adn-size-' . $index;
+		$size      = $creative['size'];
+		$enabled   = Sizes::enabled();
+		$image_id  = $creative['image_id'];
+		$image_src = $image_id ? wp_get_attachment_image_url( $image_id, 'full' ) : '';
+		$image     = $image_id ? wp_get_attachment_metadata( $image_id ) : array();
+		$type      = $creative['type'];
+		?>
+		<div class="adn-size-card" data-index="<?php echo esc_attr( $index ); ?>">
+			<div class="adn-size-card__head">
+				<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-key"><?php esc_html_e( 'Size', 'ad-network' ); ?></label>
+				<select id="<?php echo esc_attr( $id ); ?>-key" name="<?php echo esc_attr( $name ); ?>[size]" class="adn-size-key">
+					<option value=""><?php esc_html_e( '— Choose a size —', 'ad-network' ); ?></option>
+					<?php foreach ( Sizes::formats() as $format => $format_label ) : ?>
+						<?php
+						$group = array_filter( Sizes::all(), static fn ( array $s, string $k ): bool => $s['format'] === $format && ( isset( $enabled[ $k ] ) || $k === $size ), ARRAY_FILTER_USE_BOTH );
+						if ( ! $group ) {
+							continue;
+						}
+						?>
+						<optgroup label="<?php echo esc_attr( $format_label ); ?>">
+							<?php foreach ( $group as $key => $s ) : ?>
+								<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $size, $key ); ?>>
+									<?php echo esc_html( Sizes::label( $key ) . ( isset( $enabled[ $key ] ) ? '' : ' — ' . __( 'turned off in Settings', 'ad-network' ) ) ); ?>
+								</option>
+							<?php endforeach; ?>
+						</optgroup>
+					<?php endforeach; ?>
+				</select>
+				<span class="adn-size-card__type">
+					<label><input type="radio" class="adn-size-type" name="<?php echo esc_attr( $name ); ?>[type]" value="image" <?php checked( $type, Ads::TYPE_IMAGE ); ?>> <?php esc_html_e( 'Image', 'ad-network' ); ?></label>
+					<label><input type="radio" class="adn-size-type" name="<?php echo esc_attr( $name ); ?>[type]" value="html" <?php checked( $type, Ads::TYPE_HTML ); ?>> <?php esc_html_e( 'HTML', 'ad-network' ); ?></label>
+				</span>
+				<button type="button" class="button-link button-link-delete adn-size-remove"><?php esc_html_e( 'Remove this size', 'ad-network' ); ?></button>
+			</div>
+			<div class="adn-size-card__body adn-type-image">
+				<input type="hidden" class="adn-image-id" name="<?php echo esc_attr( $name ); ?>[image_id]" value="<?php echo esc_attr( (string) $image_id ); ?>">
+				<div class="adn-image-preview">
+					<?php if ( $image_src ) : ?>
+						<img src="<?php echo esc_url( $image_src ); ?>" alt="">
+					<?php endif; ?>
+				</div>
+				<p class="adn-warning adn-image-warning" data-width="<?php echo esc_attr( (string) ( $image['width'] ?? '' ) ); ?>" data-height="<?php echo esc_attr( (string) ( $image['height'] ?? '' ) ); ?>"></p>
+				<p>
+					<button type="button" class="button adn-image-choose"><?php esc_html_e( 'Choose image', 'ad-network' ); ?></button>
+					<button type="button" class="button-link button-link-delete adn-image-remove" <?php echo $image_id ? '' : 'hidden'; ?>><?php esc_html_e( 'Remove image', 'ad-network' ); ?></button>
+				</p>
+				<p>
+					<label for="<?php echo esc_attr( $id ); ?>-alt"><?php esc_html_e( 'Alt text', 'ad-network' ); ?></label><br>
+					<input type="text" class="regular-text adn-alt" id="<?php echo esc_attr( $id ); ?>-alt" name="<?php echo esc_attr( $name ); ?>[alt]" value="<?php echo esc_attr( $creative['alt'] ); ?>">
+				</p>
+			</div>
+			<div class="adn-size-card__body adn-type-html">
+				<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-html"><?php esc_html_e( 'HTML', 'ad-network' ); ?></label>
+				<textarea id="<?php echo esc_attr( $id ); ?>-html" name="<?php echo esc_attr( $name ); ?>[html]" rows="10" class="large-text code adn-html"><?php echo esc_textarea( $creative['html'] ); ?></textarea>
+				<p class="description">
+					<?php
+					printf(
+						/* translators: 1: {{url}} placeholder, 2: example shortcode */
+						esc_html__( 'Use %1$s wherever you want the ad\'s link below, or link to any affiliate link with %2$s.', 'ad-network' ),
+						'<code>{{url}}</code>',
+						'<code>[alc_link slug="…"]…[/alc_link]</code>'
+					);
+					?>
+				</p>
+				<?php if ( $can_code ) : ?>
+					<p class="description"><?php esc_html_e( 'Third-party ad code (scripts, iframes) is allowed. Sizes containing it are served exactly as pasted.', 'ad-network' ); ?></p>
+				<?php elseif ( Settings::scriptsAllowed() ) : ?>
+					<p class="adn-warning"><?php esc_html_e( 'Your account can\'t save scripts or iframes; they will be removed when you save.', 'ad-network' ); ?></p>
+				<?php else : ?>
+					<p class="description"><?php esc_html_e( 'Scripts, iframes and other third-party ad code are removed on save. An administrator can allow them in Ads → Settings.', 'ad-network' ); ?></p>
+				<?php endif; ?>
+			</div>
+		</div>
 		<?php
 	}
 
@@ -240,22 +268,41 @@ final class AdEditor {
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized field by field below.
 		$in = isset( $_POST['adn'] ) && is_array( $_POST['adn'] ) ? wp_unslash( $_POST['adn'] ) : array();
 
-		$size = sanitize_key( (string) ( $in['size'] ?? '' ) );
-		Ads::setMeta( $post_id, 'size', Sizes::exists( $size ) ? $size : '' );
-
-		$type = Ads::TYPE_HTML === ( $in['type'] ?? '' ) ? Ads::TYPE_HTML : Ads::TYPE_IMAGE;
-		Ads::setMeta( $post_id, 'type', $type );
-
-		$image_id = absint( $in['image_id'] ?? 0 );
-		Ads::setMeta( $post_id, 'image_id', $image_id && wp_attachment_is_image( $image_id ) ? $image_id : 0 );
-		Ads::setMeta( $post_id, 'alt', sanitize_text_field( (string) ( $in['alt'] ?? '' ) ) );
-
-		$raw          = (string) ( $in['html'] ?? '' );
 		$allow_active = Settings::scriptsAllowed() && current_user_can( 'unfiltered_html' );
-		$html         = Ads::sanitizeHtml( $raw, $allow_active );
-		Ads::setMeta( $post_id, 'html', $html );
-		Ads::setMeta( $post_id, 'third_party', Ads::containsActiveCode( $html ) ? 1 : 0 );
-		if ( $html !== $raw && Ads::containsActiveCode( $raw ) ) {
+		$stripped     = false;
+		$creatives    = array();
+		foreach ( is_array( $in['sizes'] ?? null ) ? $in['sizes'] : array() as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$size = sanitize_key( (string) ( $row['size'] ?? '' ) );
+			if ( ! Sizes::exists( $size ) ) {
+				continue; // A size row left blank.
+			}
+			if ( Ads::TYPE_HTML === ( $row['type'] ?? '' ) ) {
+				$raw  = (string) ( $row['html'] ?? '' );
+				$html = Ads::sanitizeHtml( $raw, $allow_active );
+				if ( $html !== $raw && Ads::containsActiveCode( $raw ) ) {
+					$stripped = true;
+				}
+				$creatives[] = array(
+					'size'        => $size,
+					'type'        => Ads::TYPE_HTML,
+					'html'        => $html,
+					'third_party' => Ads::containsActiveCode( $html ) ? 1 : 0,
+				);
+			} else {
+				$image_id    = absint( $row['image_id'] ?? 0 );
+				$creatives[] = array(
+					'size'     => $size,
+					'type'     => Ads::TYPE_IMAGE,
+					'image_id' => $image_id && wp_attachment_is_image( $image_id ) ? $image_id : 0,
+					'alt'      => sanitize_text_field( (string) ( $row['alt'] ?? '' ) ),
+				);
+			}
+		}
+		Ads::setCreatives( $post_id, $creatives );
+		if ( $stripped ) {
 			set_transient( 'adn_stripped_' . get_current_user_id(), 1, MINUTE_IN_SECONDS );
 		}
 

@@ -166,12 +166,13 @@ final class Rest {
 			);
 
 			for ( $i = 0; $i < self::ATTEMPTS; $i++ ) {
-				$ad_id = $selector->fill( array( $slot_id => $want ), array_keys( $used ) )[ $slot_id ];
-				if ( null === $ad_id ) {
+				$pick = $selector->fill( array( $slot_id => $want ), array_keys( $used ) )[ $slot_id ];
+				if ( null === $pick ) {
 					break;
 				}
+				$ad_id          = $pick['ad'];
 				$used[ $ad_id ] = true;
-				$html           = Renderer::render( $ad_id );
+				$html           = Renderer::render( $ad_id, $pick['size'] );
 				if ( '' === $html ) {
 					continue;
 				}
@@ -181,7 +182,8 @@ final class Rest {
 					'ad'         => $ad_id,
 					'html'       => $html,
 					'token'      => $serve_id ? Tokens::issue( $serve_id, $ad_id ) : '',
-					'thirdParty' => Ads::isThirdParty( $ad_id ),
+					'size'       => $pick['size'],
+					'thirdParty' => Ads::isThirdParty( $ad_id, $pick['size'] ),
 				);
 				break;
 			}
