@@ -475,15 +475,14 @@ final class SettingsPage {
 									<input type="text" class="regular-text" name="<?php echo esc_attr( $name( 'label' ) ); ?>" value="<?php echo esc_attr( $row['label'] ); ?>" placeholder="<?php echo esc_attr( $new ? __( 'e.g. Home posts', 'ad-network' ) : '' ); ?>" aria-label="<?php esc_attr_e( 'Name', 'ad-network' ); ?>">
 								</td>
 								<td>
-									<select name="<?php echo esc_attr( $name( 'kind' ) ); ?>" data-adn-toggle="kind" aria-label="<?php esc_attr_e( 'Posts or comments', 'ad-network' ); ?>">
-										<?php foreach ( CustomSources::kinds() as $value => $text ) : ?>
-											<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $row['kind'], $value ); ?>><?php echo esc_html( $text ); ?></option>
-										<?php endforeach; ?>
-									</select>
-									<span data-adn-when="kind=comments"><?php esc_html_e( 'on', 'ad-network' ); ?></span>
 									<select name="<?php echo esc_attr( $name( 'post_type' ) ); ?>" aria-label="<?php esc_attr_e( 'Post type', 'ad-network' ); ?>">
 										<?php foreach ( $types as $type ) : ?>
 											<option value="<?php echo esc_attr( $type->name ); ?>" <?php selected( $row['post_type'], $type->name ); ?>><?php echo esc_html( $type->labels->name ); ?></option>
+										<?php endforeach; ?>
+									</select>
+									<select name="<?php echo esc_attr( $name( 'kind' ) ); ?>" data-adn-toggle="kind" aria-label="<?php esc_attr_e( 'The items themselves or their comments', 'ad-network' ); ?>">
+										<?php foreach ( CustomSources::kinds() as $value => $text ) : ?>
+											<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $row['kind'], $value ); ?>><?php echo esc_html( $text ); ?></option>
 										<?php endforeach; ?>
 									</select>
 								</td>
@@ -528,7 +527,7 @@ final class SettingsPage {
 					</tbody>
 				</table>
 				<p><button type="button" class="button" data-adn-add-row><?php esc_html_e( 'Add another source', 'ad-network' ); ?></button></p>
-				<p class="description"><?php esc_html_e( 'Only in: leave the terms empty for all of them. Newest by a custom field: the field holds a date (2026-12-04, 20261204 or a Unix time); posts without it count by their published date. In a loop, the loop\'s own filters (category, author...) still apply on top of the source\'s.', 'ad-network' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Pick from: choose the kind of content (Posts, Pages, or another type such as Questions), then whether to show those items themselves or the comments on them. Only in: leave the terms empty for all of them. Newest by a custom field: the field holds a date (2026-12-04, 20261204 or a Unix time); posts without it count by their published date. In a loop, the loop\'s own filters (category, author...) still apply on top of the source\'s.', 'ad-network' ); ?></p>
 			</td>
 		</tr>
 		<?php

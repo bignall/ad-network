@@ -105,7 +105,8 @@ editor. A native Etch element will follow once Etch offers plugins a way to add 
 **Ads → Settings → Content sources → Your content sources**: add a row with
 
 - **Name**, e.g. *Home posts* (its key, `home-posts`, is shown after saving).
-- **Pick from:** posts or comments, of any post type.
+- **Pick from:** a post type (Posts, Pages, Questions...), then *the items themselves* or
+  *their comments*.
 - **Only in** (posts): a taxonomy and term slugs, comma-separated (e.g. Categories: `news, tips`).
 - **Newest by** (posts): published date, last updated, or a date in a custom field
   (`2026-12-04`, `20261204` or a Unix time; posts without it use their published date).

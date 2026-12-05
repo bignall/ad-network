@@ -37,8 +37,8 @@ final class CustomSources {
 	/** @return array<string, string> Kind => label. */
 	public static function kinds(): array {
 		return array(
-			self::KIND_POSTS    => __( 'Posts', 'ad-network' ),
-			self::KIND_COMMENTS => __( 'Comments', 'ad-network' ),
+			self::KIND_POSTS    => __( 'the items themselves', 'ad-network' ),
+			self::KIND_COMMENTS => __( 'their comments', 'ad-network' ),
 		);
 	}
 
