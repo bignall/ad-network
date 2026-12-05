@@ -232,3 +232,73 @@
 	text-align: right;
 	font-variant-numeric: tabular-nums;
 }
+
+/* Star rating on the ad screen: radios in reverse order so "this star and the ones before it" light up. */
+.adn-stars {
+	display: inline-flex;
+	flex-direction: row-reverse;
+	justify-content: flex-end;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.adn-stars input {
+	position: absolute;
+	opacity: 0;
+	width: 1px;
+	height: 1px;
+}
+
+.adn-stars label {
+	cursor: pointer;
+	font-size: 28px;
+	line-height: 1;
+	color: #c3c4c7;
+}
+
+.adn-stars label::before {
+	content: "\2605";
+}
+
+.adn-stars input:checked ~ label,
+.adn-stars label:hover,
+.adn-stars label:hover ~ label {
+	color: #dba617;
+}
+
+.adn-stars:hover input:checked ~ label:not(:hover):not(:hover ~ label) {
+	color: #c3c4c7;
+}
+
+.adn-stars input:focus-visible + label {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
+.adn-rating {
+	color: #dba617;
+	letter-spacing: 1px;
+	white-space: nowrap;
+}
+
+/* Settings: tables that span both columns of a settings tab. */
+.adn-placements-cell {
+	padding-left: 0;
+	padding-right: 0;
+}
+
+.adn-repeater td {
+	vertical-align: middle;
+}
+
+.adn-repeater .regular-text {
+	width: 100%;
+	max-width: 18em;
+}
+
+.adn-nowrap {
+	white-space: nowrap;
+}

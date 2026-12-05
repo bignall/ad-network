@@ -1,0 +1,110 @@
+<?php
+/**
+ * The "Ad Spot" block: a placement's slot, or a slot with a category, a size, or both,
+ * rendered on the server.
+ *
+ * Etch passes blocks from other plugins through to the front end, so the block works on Etch
+ * pages too; in Etch's own editor the [adn_slot] shortcode is easier to set up.
+ *
+ * @package AdNetwork
+ */
+
+declare(strict_types=1);
+
+namespace AdNetwork\Serving;
+
+use AdNetwork\Ads;
+use AdNetwork\App;
+use AdNetwork\Placements;
+use AdNetwork\Settings;
+use AdNetwork\Sizes;
+
+final class Block {
+
+	public const NAME          = 'ad-network/ad-spot';
+	public const EDITOR_HANDLE = 'adn-block-editor';
+
+	public static function init(): void {
+		add_action( 'init', array( self::class, 'register' ) );
+	}
+
+	public static function register(): void {
+		$version = App::version();
+		wp_register_script(
+			self::EDITOR_HANDLE,
+			App::url( 'assets/block/editor.js' ),
+			array( 'wp-blocks', 'wp-element', 'wp-components', 'wp-block-editor', 'wp-i18n' ),
+			$version,
+			true
+		);
+		wp_register_style( self::EDITOR_HANDLE, App::url( 'assets/block/editor.css' ), array(), $version );
+		wp_set_script_translations( self::EDITOR_HANDLE, 'ad-network' );
+
+		// The choices are only needed in the editor; build them when its assets load.
+		add_action( 'enqueue_block_editor_assets', array( self::class, 'editorData' ) );
+
+		register_block_type(
+			dirname( ADN_FILE ) . '/assets/block',
+			array( 'render_callback' => array( self::class, 'render' ) )
+		);
+	}
+
+	public static function editorData(): void {
+		$categories = array();
+		foreach ( Ads::categoryChoices() as $slug => $name ) {
+			$categories[] = array(
+				'value' => $slug,
+				'label' => $name,
+			);
+		}
+		$sizes = array();
+		foreach ( array_keys( Sizes::enabled() ) as $key ) {
+			$sizes[] = array(
+				'value' => $key,
+				'label' => Sizes::label( $key ),
+			);
+		}
+		$placements = array();
+		foreach ( Placements::choices() as $key => $label ) {
+			$placements[] = array(
+				'value'   => $key,
+				'label'   => $label,
+				'enabled' => Placements::isEnabled( $key ),
+			);
+		}
+		wp_add_inline_script(
+			self::EDITOR_HANDLE,
+			'window.adnBlock=' . wp_json_encode(
+				array(
+					'placements' => $placements,
+					'categories' => $categories,
+					'sizes'      => $sizes,
+					'unknownAny' => Settings::unknownCategoryShowsAny(),
+				)
+			) . ';',
+			'before'
+		);
+	}
+
+	/**
+	 * @param array<string, mixed> $attributes Block attributes.
+	 */
+	public static function render( array $attributes ): string {
+		if ( ! Frontend::active() ) {
+			return '';
+		}
+		$placement = sanitize_key( (string) ( $attributes['placement'] ?? '' ) );
+		$slot      = '' !== $placement ? Slot::forPlacement( $placement ) : Slot::fromArgs(
+			array(
+				'placement' => 'block',
+				'category'  => (string) ( $attributes['category'] ?? '' ),
+				'size'      => (string) ( $attributes['size'] ?? '' ),
+				'mobile'    => (string) ( $attributes['mobile'] ?? '' ),
+			)
+		);
+		if ( '' === $slot ) {
+			return '';
+		}
+		return sprintf( '<div %s>%s</div>', get_block_wrapper_attributes(), $slot );
+	}
+}

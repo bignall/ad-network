@@ -6,6 +6,9 @@
  * per visitor by the REST call in assets/frontend.js. The reserved width/height stops the page
  * jumping when the ad arrives.
  *
+ * A slot can also take ads of any size from a category. Nothing is reserved then, so the page
+ * shifts when the ad arrives: the site admin's choice.
+ *
  * @package AdNetwork
  */
 
@@ -13,6 +16,7 @@ declare(strict_types=1);
 
 namespace AdNetwork\Serving;
 
+use AdNetwork\Ads;
 use AdNetwork\Placements;
 use AdNetwork\Settings;
 use AdNetwork\Sizes;
@@ -30,31 +34,64 @@ final class Slot {
 		if ( ! $config || empty( $config['enabled'] ) ) {
 			return '';
 		}
-		return self::markup( $placement, (string) $config['desktop'], (string) $config['mobile'] );
+		return self::markup( $placement, (string) $config['desktop'], (string) $config['mobile'], (string) ( $config['category'] ?? '' ) );
 	}
 
 	/**
-	 * Markup from template tag / shortcode / widget arguments: a placement, or explicit sizes.
+	 * Markup from template tag / shortcode / block / widget arguments: a placement, a category,
+	 * explicit sizes, or a category and sizes.
 	 *
-	 * @param array<string, mixed> $args placement, size, mobile.
+	 *   category only        Ads of any size from the category (the page shifts when one loads).
+	 *   size (+ category)    Ads of exactly that size (from the category), with the space reserved.
+	 *   mobile               Size below 768px: defaults to the same as size; "none" hides the slot.
+	 *
+	 * @param array<string, mixed> $args placement, category, size, mobile.
 	 */
 	public static function fromArgs( array $args ): string {
 		$placement = sanitize_key( (string) ( $args['placement'] ?? '' ) );
+		$category  = sanitize_title( (string) ( $args['category'] ?? '' ) );
 		$size      = sanitize_key( (string) ( $args['size'] ?? '' ) );
 
-		if ( '' === $size ) {
+		if ( '' === $size && '' === $category ) {
 			return '' !== $placement ? self::forPlacement( $placement ) : '';
 		}
+		if ( '' === $size ) {
+			$size = Selector::ANY_SIZE;
+		}
 
-		// Explicit sizes: mobile defaults to the same size; "none" hides it on mobile.
-		$mobile = array_key_exists( 'mobile', $args ) ? sanitize_key( (string) $args['mobile'] ) : $size;
-		return self::markup( '' !== $placement ? $placement : 'manual', $size, 'none' === $mobile ? '' : $mobile );
+		$mobile = array_key_exists( 'mobile', $args ) && '' !== (string) $args['mobile'] ? sanitize_key( (string) $args['mobile'] ) : $size;
+		return self::markup( '' !== $placement ? $placement : 'manual', $size, 'none' === $mobile ? '' : $mobile, $category );
 	}
 
-	public static function markup( string $placement, string $desktop, string $mobile ): string {
-		$d = Sizes::isEnabled( $desktop ) ? Sizes::get( $desktop ) : null;
-		$m = '' !== $mobile && Sizes::isEnabled( $mobile ) ? Sizes::get( $mobile ) : null;
+	/** Whether a size can be asked for: an enabled size, or "any". */
+	private static function usable( string $size ): bool {
+		return Selector::ANY_SIZE === $size || Sizes::isEnabled( $size );
+	}
+
+	/**
+	 * Width and height custom properties for one screen size ("d" desktop, "m" mobile).
+	 */
+	private static function sizeVars( string $prefix, string $size ): string {
+		if ( Selector::ANY_SIZE === $size ) {
+			return sprintf( '--adn-%1$sw:auto;--adn-%1$sh:auto', $prefix );
+		}
+		$s = (array) Sizes::get( $size );
+		return sprintf( '--adn-%1$sw:%2$dpx;--adn-%1$sh:%3$dpx', $prefix, $s['width'], $s['height'] );
+	}
+
+	public static function markup( string $placement, string $desktop, string $mobile, string $category = '' ): string {
+		$d = '' !== $desktop && self::usable( $desktop );
+		$m = '' !== $mobile && self::usable( $mobile );
 		if ( ! $d && ! $m ) {
+			return '';
+		}
+		// A category that doesn't exist (a typo, or deleted since) shows any ad, or nothing, as the
+		// site admin chose. The server makes the same check when it fills the spot.
+		if ( '' !== $category && ! Settings::unknownCategoryShowsAny() && ! Ads::categoryExists( $category ) ) {
+			return '';
+		}
+		// "Any size" needs a category to choose from.
+		if ( '' === $category && ( ( $d && Selector::ANY_SIZE === $desktop ) || ( $m && Selector::ANY_SIZE === $mobile ) ) ) {
 			return '';
 		}
 
@@ -63,15 +100,21 @@ final class Slot {
 		$style = array();
 		$data  = array();
 		if ( $d ) {
-			$style[] = sprintf( '--adn-dw:%dpx;--adn-dh:%dpx', $d['width'], $d['height'] );
+			$style[] = self::sizeVars( 'd', $desktop );
 			$data[]  = sprintf( 'data-adn-desktop="%s"', esc_attr( $desktop ) );
 		}
 		if ( $m ) {
-			$style[] = sprintf( '--adn-mw:%dpx;--adn-mh:%dpx', $m['width'], $m['height'] );
+			$style[] = self::sizeVars( 'm', $mobile );
 			$data[]  = sprintf( 'data-adn-mobile="%s"', esc_attr( $mobile ) );
+		}
+		if ( '' !== $category ) {
+			$data[] = sprintf( 'data-adn-category="%s"', esc_attr( $category ) );
 		}
 
 		$classes = array( 'adn-slot', 'adn-slot--' . sanitize_html_class( $placement ) );
+		if ( '' !== $category ) {
+			$classes[] = 'adn-slot--cat-' . sanitize_html_class( $category );
+		}
 		if ( ! $d ) {
 			$classes[] = 'adn-slot--no-desktop';
 		}

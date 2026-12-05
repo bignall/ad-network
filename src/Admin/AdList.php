@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace AdNetwork\Admin;
 
 use AdNetwork\Ads;
+use AdNetwork\App;
+use AdNetwork\Features;
 use AdNetwork\Integrations\LinkCloaker;
 use AdNetwork\Sizes;
 use AdNetwork\Stats\Report;
@@ -28,6 +30,14 @@ final class AdList {
 		add_action( 'manage_' . Ads::POST_TYPE . '_posts_custom_column', array( self::class, 'column' ), 10, 2 );
 		add_filter( 'display_post_states', array( self::class, 'states' ), 10, 2 );
 		add_filter( 'post_row_actions', array( self::class, 'rowActions' ), 10, 2 );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
+	}
+
+	public static function assets( string $hook ): void {
+		$screen = get_current_screen();
+		if ( 'edit.php' === $hook && $screen && Ads::POST_TYPE === $screen->post_type ) {
+			wp_enqueue_style( 'adn-admin', App::url( 'assets/admin.css' ), array(), App::version() );
+		}
 	}
 
 	/**
@@ -45,7 +55,10 @@ final class AdList {
 				$out['adn_size']   = __( 'Size', 'ad-network' );
 				$out['adn_type']   = __( 'Type', 'ad-network' );
 				$out['adn_link']   = __( 'Link', 'ad-network' );
-				$out['adn_weight'] = __( 'Weight', 'ad-network' );
+				$out['adn_rating'] = __( 'Rating', 'ad-network' );
+				if ( ! Features::on( Features::STATS ) ) {
+					continue;
+				}
 				/* translators: %d: number of days */
 				$days              = sprintf( __( '%d days', 'ad-network' ), self::DAYS );
 				$out['adn_serve']  = __( 'Served', 'ad-network' ) . '<br><span class="description">' . esc_html( $days ) . '</span>';
@@ -72,15 +85,20 @@ final class AdList {
 				break;
 			case 'adn_link':
 				$link_id = (int) Ads::meta( $ad_id, 'link_id' );
-				if ( $link_id && LinkCloaker::available() ) {
+				if ( $link_id && LinkCloaker::enabled() ) {
 					printf( '<a href="%s">%s</a>', esc_url( LinkCloaker::editUrl( $link_id ) ), esc_html( get_the_title( $link_id ) ) );
 				} else {
 					$url = Ads::meta( $ad_id, 'url' );
 					echo '' !== $url ? esc_html( (string) wp_parse_url( $url, PHP_URL_HOST ) ) : '—';
 				}
 				break;
-			case 'adn_weight':
-				echo esc_html( (string) Ads::weight( $ad_id ) );
+			case 'adn_rating':
+				$stars = Ads::rating( $ad_id );
+				printf(
+					'<span class="adn-rating" aria-hidden="true">%s</span><span class="screen-reader-text">%s</span>',
+					esc_html( str_repeat( '★', $stars ) . str_repeat( '☆', Ads::MAX_RATING - $stars ) ),
+					esc_html( sprintf( /* translators: %d: number of stars */ _n( '%d star', '%d stars', $stars, 'ad-network' ), $stars ) )
+				);
 				break;
 			case 'adn_serve':
 			case 'adn_view':
@@ -115,7 +133,7 @@ final class AdList {
 	 * @return array<string, string>
 	 */
 	public static function rowActions( array $actions, \WP_Post $post ): array {
-		if ( Ads::POST_TYPE === $post->post_type && 'auto-draft' !== $post->post_status && current_user_can( StatsPage::CAPABILITY ) ) {
+		if ( Features::on( Features::STATS ) && Ads::POST_TYPE === $post->post_type && 'auto-draft' !== $post->post_status && current_user_can( StatsPage::CAPABILITY ) ) {
 			$actions['adn_stats'] = sprintf( '<a href="%s">%s</a>', esc_url( StatsPage::url( array( 'ad' => $post->ID ) ) ), esc_html__( 'Stats', 'ad-network' ) );
 		}
 		return $actions;

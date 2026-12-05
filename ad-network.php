@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       Ad Network
- * Description:       Run your own ad network: image and HTML ads in header, footer, in-content and sidebar placements, served in random rotation (page-cache safe) with impression, view and click tracking and stats.
- * Version:           0.3.1
+ * Description:       Run your own ads: image and HTML ads grouped into categories and rated 1–5 stars, shown at random (higher-rated ads more often) with a shortcode, block, widget or automatic placements. Page-cache safe.
+ * Version:           0.4.0
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            RB Creative Solutions
@@ -47,9 +47,11 @@ define( 'ADN_FILE', __FILE__ );
 AdNetwork\Bootstrap::plugin( __FILE__ )->boot();
 
 /**
- * Template tag: print an ad slot for a placement, or for a size.
+ * Template tag: print an ad slot for a placement, a category, a size, or a category and size.
  *
  *   adn_slot( 'sidebar' );
+ *   adn_slot( array( 'category' => 'hero' ) );
+ *   adn_slot( array( 'category' => 'hero', 'size' => 'leaderboard' ) );
  *   adn_slot( array( 'size' => 'medium_rectangle', 'mobile' => 'mobile_banner' ) );
  *
  * @param string|array<string, string> $placement Placement key, or slot attributes.

@@ -2,24 +2,36 @@
 Contributors: bignall
 Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
-Tested up to: 6.8
+Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.3.1
+Stable tag: 0.4.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Run your own ad network: image and HTML ads in header, footer, in-content and sidebar slots, rotated randomly and tracked.
+Run your own ads: group them into categories, rate them 1–5 stars, and show them at random anywhere with a shortcode or block.
 
 == Description ==
 
-* Standard ad sizes (728×90, 300×250, 300×600 and more). Choose which ones your site uses.
-* Header, footer, in-content and sidebar placements, with a separate size for phones.
-* Image ads or HTML ads. HTML ads can carry several links.
-* Weighted random rotation that works with page caches.
-* Counts how often each ad is served, viewed and clicked.
-* Works with Affiliate Link Cloaker: ads use your cloaked links, and clicks are tagged with the ad that sent them.
+* Image ads or HTML ads, grouped into categories (Hero, Header, Sidebar...).
+* Rate each ad 1–5 stars: higher-rated ads are shown more often.
+* Place an ad spot anywhere with the Ad Spot block, the [adn_slot category="hero"] shortcode (works in Etch), a widget or a template tag.
+* A spot shows ads of any size from its category, or only one size with the space reserved so the page doesn't move.
+* Automatic header, footer, in-content and sidebar placements, with a separate size for phones.
+* Random rotation that works with page caches; the same ad never shows twice on a page.
 
 == Changelog ==
+
+= 0.4.0 =
+* Ad categories (Ads → Categories). Ad spots, placements and the widget can show only the ads in one category.
+* Star ratings (1–5) replace weights: a 5-star ad comes up five times as often as a 1-star ad.
+* "Any size" spots show every ad in a category whatever its size (the page shifts when the ad loads).
+* New Ad Spot block for the block editor.
+* A spot whose category doesn't exist shows any ad (of its size) instead of nothing. Turn this off under Ads → Settings → General.
+* Custom sizes (name, width, height) under Ads → Settings → Sizes.
+* Custom placements: named spots set up once and placed by shortcode, block or widget, or added automatically before or after post content, after a paragraph, between posts on blog and archive pages, or on any theme hook.
+* Ads → Settings is now a tabbed page: General, Placements, Sizes and Placing ads.
+* Simpler first release: tracking and stats, To-do Hub tasks and Affiliate Link Cloaker links are switched off. Developers can turn them on with the ADN_FEATURES constant.
+* Updated to WP Foundation 0.1.10.
 
 = 0.3.1 =
 * The plugin's author is now RB Creative Solutions.

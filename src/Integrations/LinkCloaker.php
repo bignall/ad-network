@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace AdNetwork\Integrations;
 
+use AdNetwork\Features;
+
 final class LinkCloaker {
 
 	private const LEGACY_CLASS = '\\AffLinkCloaker\\Links';
@@ -20,6 +22,11 @@ final class LinkCloaker {
 	/** Whether the cloaker's public API (0.4.0+) is loaded. */
 	public static function hasApi(): bool {
 		return function_exists( 'alc_api_version' );
+	}
+
+	/** Whether ads may use cloaked links: the feature is on and the cloaker is active. */
+	public static function enabled(): bool {
+		return Features::on( Features::LINK_CLOAKER ) && self::available();
 	}
 
 	public static function available(): bool {

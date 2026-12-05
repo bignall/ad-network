@@ -137,7 +137,12 @@
 				return; // Hidden at this screen size.
 			}
 			byId[ id ] = slot;
-			request.push( { id: id, size: size, placement: slot.getAttribute( 'data-adn-placement' ) || '' } );
+			request.push( {
+				id: id,
+				size: size,
+				category: slot.getAttribute( 'data-adn-category' ) || '',
+				placement: slot.getAttribute( 'data-adn-placement' ) || '',
+			} );
 		} );
 
 		if ( ! request.length ) {

@@ -21,8 +21,13 @@ final class Ads {
 	public const TYPE_IMAGE = 'image';
 	public const TYPE_HTML  = 'html';
 
-	public const DEFAULT_WEIGHT = 10;
-	public const MAX_WEIGHT     = 100;
+	/** Ad categories: a slot can show only the ads in one category. */
+	public const TAXONOMY = 'adn_category';
+
+	/** Star rating: a 5-star ad is picked five times as often as a 1-star ad in the same slot. */
+	public const MIN_RATING     = 1;
+	public const MAX_RATING     = 5;
+	public const DEFAULT_RATING = 3;
 
 	private const CACHE_KEY = 'adn_servable';
 
@@ -34,12 +39,15 @@ final class Ads {
 		'html'        => '_adn_html',        // Markup for HTML ads.
 		'link_id'     => '_adn_link_id',     // Affiliate Link Cloaker link ID.
 		'url'         => '_adn_url',         // Direct destination, when no cloaked link is chosen.
-		'weight'      => '_adn_weight',      // Relative chance of being picked, 1–100.
+		'rating'      => '_adn_rating',      // Stars, 1–5: the relative chance of being picked.
 		'third_party' => '_adn_third_party', // 1 when the HTML carries scripts/iframes (e.g. AdSense).
 	);
 
 	public static function init(): void {
 		add_action( 'init', array( self::class, 'register' ) );
+		add_action( 'set_object_terms', array( self::class, 'onTermsSet' ), 10, 4 );
+		add_action( 'edited_' . self::TAXONOMY, array( self::class, 'flushCache' ) );
+		add_action( 'delete_' . self::TAXONOMY, array( self::class, 'flushCache' ) );
 		add_action( 'save_post_' . self::POST_TYPE, array( self::class, 'flushCache' ) );
 		add_action( 'deleted_post', array( self::class, 'onDeleted' ), 10, 2 );
 		add_action( 'transition_post_status', array( self::class, 'onTransition' ), 10, 3 );
@@ -74,8 +82,90 @@ final class Ads {
 				'rewrite'         => false,
 				'query_var'       => false,
 				'capability_type' => 'post',
+				'taxonomies'      => array( self::TAXONOMY ),
 			)
 		);
+
+		register_taxonomy(
+			self::TAXONOMY,
+			self::POST_TYPE,
+			array(
+				'labels'            => array(
+					'name'          => __( 'Ad Categories', 'ad-network' ),
+					'singular_name' => __( 'Ad Category', 'ad-network' ),
+					'search_items'  => __( 'Search Ad Categories', 'ad-network' ),
+					'all_items'     => __( 'All Ad Categories', 'ad-network' ),
+					'edit_item'     => __( 'Edit Ad Category', 'ad-network' ),
+					'update_item'   => __( 'Update Ad Category', 'ad-network' ),
+					'add_new_item'  => __( 'Add Ad Category', 'ad-network' ),
+					'new_item_name' => __( 'New Ad Category Name', 'ad-network' ),
+					'not_found'     => __( 'No ad categories found.', 'ad-network' ),
+					'menu_name'     => __( 'Categories', 'ad-network' ),
+					'back_to_items' => __( '&larr; Go to Ad Categories', 'ad-network' ),
+				),
+				'description'       => __( 'Groups of ads. An ad spot can show only the ads in one category.', 'ad-network' ),
+				// Hierarchical for the checkbox list on the ad screen; categories are flat in practice.
+				'hierarchical'      => true,
+				'public'            => false,
+				'show_ui'           => true,
+				'show_in_menu'      => true,
+				'show_admin_column' => true,
+				'show_in_rest'      => false,
+				'show_tagcloud'     => false,
+				'rewrite'           => false,
+				'query_var'         => false,
+			)
+		);
+	}
+
+	/**
+	 * Ad categories, for choosing one in shortcodes, blocks, widgets and placements.
+	 *
+	 * @return array<string, string> Slug => name.
+	 */
+	public static function categoryChoices(): array {
+		$terms = get_terms(
+			array(
+				'taxonomy'   => self::TAXONOMY,
+				'hide_empty' => false,
+				'orderby'    => 'name',
+			)
+		);
+		if ( ! is_array( $terms ) ) {
+			return array();
+		}
+		$out = array();
+		foreach ( $terms as $term ) {
+			$out[ (string) $term->slug ] = (string) $term->name;
+		}
+		return $out;
+	}
+
+	/** Whether a category slug exists. */
+	public static function categoryExists( string $slug ): bool {
+		return '' !== $slug && (bool) get_term_by( 'slug', $slug, self::TAXONOMY );
+	}
+
+	/**
+	 * An ad's category slugs.
+	 *
+	 * @return list<string>
+	 */
+	public static function categories( int $ad_id ): array {
+		$slugs = wp_get_object_terms( $ad_id, self::TAXONOMY, array( 'fields' => 'slugs' ) );
+		return is_array( $slugs ) ? array_values( array_map( 'strval', $slugs ) ) : array();
+	}
+
+	/**
+	 * @param int          $object_id Object ID.
+	 * @param array<mixed> $terms     Terms.
+	 * @param array<int>   $tt_ids    Term taxonomy IDs.
+	 * @param string       $taxonomy  Taxonomy.
+	 */
+	public static function onTermsSet( int $object_id, array $terms, array $tt_ids, string $taxonomy ): void {
+		if ( self::TAXONOMY === $taxonomy ) {
+			self::flushCache();
+		}
 	}
 
 	public static function meta( int $ad_id, string $key ): string {
@@ -92,9 +182,14 @@ final class Ads {
 		return self::TYPE_HTML === self::meta( $ad_id, 'type' ) ? self::TYPE_HTML : self::TYPE_IMAGE;
 	}
 
-	public static function weight( int $ad_id ): int {
-		$w = self::meta( $ad_id, 'weight' );
-		return '' === $w ? self::DEFAULT_WEIGHT : max( 1, min( self::MAX_WEIGHT, (int) $w ) );
+	/** Stars, 1–5. Ads saved before ratings existed get the default. */
+	public static function rating( int $ad_id ): int {
+		$r = self::meta( $ad_id, 'rating' );
+		return '' === $r ? self::DEFAULT_RATING : self::clampRating( (int) $r );
+	}
+
+	public static function clampRating( int $rating ): int {
+		return max( self::MIN_RATING, min( self::MAX_RATING, $rating ) );
 	}
 
 	public static function isThirdParty( int $ad_id ): bool {
@@ -107,7 +202,7 @@ final class Ads {
 	 */
 	public static function clickUrl( int $ad_id ): string {
 		$link_id = (int) self::meta( $ad_id, 'link_id' );
-		if ( $link_id && LinkCloaker::available() ) {
+		if ( $link_id && LinkCloaker::enabled() ) {
 			$url = LinkCloaker::url( $link_id, self::subId( $ad_id ) );
 			if ( '' !== $url ) {
 				return $url;
@@ -152,7 +247,7 @@ final class Ads {
 	 * Ads that can be served right now: published, complete, of an enabled size, and (for
 	 * third-party code) allowed by the site. Cached until an ad or the settings change.
 	 *
-	 * @return list<array{id: int, size: string, weight: int, third_party: bool}>
+	 * @return list<array{id: int, size: string, weight: int, categories: list<string>, third_party: bool}>
 	 */
 	public static function servable(): array {
 		$cached = get_transient( self::CACHE_KEY );
@@ -171,6 +266,7 @@ final class Ads {
 			)
 		);
 		update_meta_cache( 'post', $ids );
+		update_object_term_cache( $ids, self::POST_TYPE );
 
 		$scripts = Settings::scriptsAllowed();
 		$out     = array();
@@ -187,7 +283,8 @@ final class Ads {
 			$out[] = array(
 				'id'          => $id,
 				'size'        => $size,
-				'weight'      => self::weight( $id ),
+				'weight'      => self::rating( $id ),
+				'categories'  => self::categories( $id ),
 				'third_party' => $third_party,
 			);
 		}
@@ -202,7 +299,9 @@ final class Ads {
 
 	public static function onDeleted( int $post_id, ?\WP_Post $post = null ): void {
 		if ( $post && self::POST_TYPE === $post->post_type ) {
-			Events::deleteForAd( $post_id );
+			if ( Features::on( Features::TRACKING ) ) {
+				Events::deleteForAd( $post_id );
+			}
 			self::flushCache();
 		}
 	}

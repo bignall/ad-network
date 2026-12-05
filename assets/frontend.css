@@ -1,4 +1,7 @@
-/* Ad Network slots. Each slot reserves its ad's size so the page doesn't jump when it loads. */
+/*
+ * Ad Network slots. Each slot reserves its ad's size so the page doesn't jump when it loads.
+ * "Any size" slots set their size variables to auto and grow to fit the ad instead.
+ */
 .adn-slot {
 	display: flex;
 	flex-direction: column;
@@ -26,8 +29,8 @@
 
 .adn-slot__ad {
 	position: relative;
-	width: var(--adn-dw);
-	height: var(--adn-dh);
+	width: var(--adn-dw, auto);
+	height: var(--adn-dh, auto);
 	max-width: 100%;
 	overflow: hidden;
 }
@@ -50,8 +53,8 @@
 
 @media (max-width: 767.98px) {
 	.adn-slot__ad {
-		width: var(--adn-mw);
-		height: var(--adn-mh);
+		width: var(--adn-mw, auto);
+		height: var(--adn-mh, auto);
 	}
 
 	.adn-slot--no-desktop {

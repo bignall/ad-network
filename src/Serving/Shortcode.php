@@ -2,6 +2,8 @@
 /**
  * [adn_slot] shortcode, usable in posts, Etch and any builder that renders shortcodes.
  *
+ *   [adn_slot category="hero"]                              Any ad in the category, any size.
+ *   [adn_slot category="hero" size="leaderboard"]           Ads in the category of that size.
  *   [adn_slot placement="sidebar"]                          Use a placement's settings.
  *   [adn_slot size="medium_rectangle"]                      Any enabled size.
  *   [adn_slot size="leaderboard" mobile="mobile_banner"]    Different size below 768px.
@@ -28,7 +30,7 @@ final class Shortcode {
 			return '';
 		}
 		$atts = is_array( $atts ) ? $atts : array();
-		$args = array_intersect_key( $atts, array_flip( array( 'placement', 'size', 'mobile' ) ) );
+		$args = array_intersect_key( $atts, array_flip( array( 'placement', 'category', 'size', 'mobile' ) ) );
 		return Slot::fromArgs( $args );
 	}
 }

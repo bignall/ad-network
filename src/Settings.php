@@ -32,18 +32,21 @@ final class Settings {
 	/** @return array<string, mixed> */
 	public static function defaults(): array {
 		return array(
-			'sizes'          => Sizes::defaultEnabled(),
-			'placements'     => array(),
-			'allow_scripts'  => 0,
-			'label'          => 'Advertisement',
-			'new_tab'        => 1,
-			'content_types'  => array( 'post' ),
-			'track'          => 1,
-			'ignore_bots'    => 1,
-			'track_admins'   => 0,
-			'retention_days' => 90,
-			'todo_tasks'     => 1,
-			'remove_data'    => 0,
+			'sizes'             => Sizes::defaultEnabled(),
+			'custom_sizes'      => array(),
+			'placements'        => array(),
+			'custom_placements' => array(),
+			'allow_scripts'     => 0,
+			'label'             => 'Advertisement',
+			'new_tab'           => 1,
+			'unknown_any'       => 1,
+			'content_types'     => array( 'post' ),
+			'track'             => 1,
+			'ignore_bots'       => 1,
+			'track_admins'      => 0,
+			'retention_days'    => 90,
+			'todo_tasks'        => 1,
+			'remove_data'       => 0,
 		);
 	}
 
@@ -68,6 +71,11 @@ final class Settings {
 		return (bool) self::get( 'allow_scripts' );
 	}
 
+	/** Whether a spot whose category doesn't exist shows any ad (of its size) instead of nothing. */
+	public static function unknownCategoryShowsAny(): bool {
+		return (bool) self::get( 'unknown_any' );
+	}
+
 	public static function init(): void {
 		// Registration and cache flushing are WP Foundation's; which ads are servable is ours.
 		add_action( 'update_option_' . self::OPTION, array( Ads::class, 'flushCache' ) );
@@ -83,18 +91,42 @@ final class Settings {
 	public static function sanitize( array $input, Store $current ): array {
 		$out = self::defaults();
 
-		$out['sizes'] = array_values( array_intersect( array_map( 'strval', (array) ( $input['sizes'] ?? array() ) ), array_keys( Sizes::all() ) ) );
+		// Custom sizes and placements first: the rest of the form may use ones added in this save.
+		$out['custom_sizes']      = Sizes::sanitizeCustom( $input['custom_sizes'] ?? array() );
+		$out['custom_placements'] = Placements::sanitizeCustom( $input['custom_placements'] ?? array() );
+
+		$sizes        = Sizes::all( $out['custom_sizes'] );
+		$out['sizes'] = array_values( array_intersect( array_map( 'strval', (array) ( $input['sizes'] ?? array() ) ), array_keys( $sizes ) ) );
+		// A custom size is turned on when it's added.
+		$before = array_column( (array) $current->get( 'custom_sizes' ), 'key' );
+		foreach ( $out['custom_sizes'] as $size ) {
+			if ( ! in_array( $size['key'], $before, true ) && ! in_array( $size['key'], $out['sizes'], true ) ) {
+				$out['sizes'][] = $size['key'];
+			}
+		}
 
 		$enabled = array_flip( $out['sizes'] );
-		foreach ( Placements::all() as $key => $placement ) {
-			$in     = is_array( $input['placements'][ $key ] ?? null ) ? $input['placements'][ $key ] : array();
-			$config = array( 'enabled' => empty( $in['enabled'] ) ? 0 : 1 );
+		foreach ( Placements::all( $out['custom_placements'] ) as $key => $placement ) {
+			$in       = is_array( $input['placements'][ $key ] ?? null ) ? $input['placements'][ $key ] : array();
+			$category = sanitize_title( (string) ( $in['category'] ?? '' ) );
+			$config   = array(
+				'enabled'  => empty( $in['enabled'] ) ? 0 : 1,
+				'category' => Ads::categoryExists( $category ) ? $category : '',
+			);
 			foreach ( array( 'desktop', 'mobile' ) as $device ) {
 				$size              = sanitize_key( (string) ( $in[ $device ] ?? '' ) );
-				$config[ $device ] = isset( $enabled[ $size ] ) ? $size : ( 'mobile' === $device ? '' : (string) $placement['defaults']['desktop'] );
+				$any               = Serving\Selector::ANY_SIZE === $size && '' !== $config['category'];
+				$config[ $device ] = isset( $enabled[ $size ] ) || $any ? $size : ( 'mobile' === $device ? '' : (string) $placement['defaults']['desktop'] );
 			}
 			if ( array_key_exists( 'paragraph', $placement['defaults'] ) ) {
 				$config['paragraph'] = max( 1, min( 50, (int) ( $in['paragraph'] ?? $placement['defaults']['paragraph'] ) ) );
+			}
+			if ( array_key_exists( 'every', $placement['defaults'] ) ) {
+				$config['every'] = max( 1, min( 50, (int) ( $in['every'] ?? $placement['defaults']['every'] ) ) );
+			}
+			// A placement added in this save starts on, with its defaults.
+			if ( isset( $placement['custom'] ) && ! isset( $input['placements'][ $key ] ) ) {
+				$config = $placement['defaults'];
 			}
 			$out['placements'][ $key ] = $config;
 		}
@@ -104,8 +136,22 @@ final class Settings {
 
 		$out['retention_days'] = max( self::MIN_RETENTION_DAYS, min( 3650, (int) ( $input['retention_days'] ?? self::defaults()['retention_days'] ) ) );
 
-		foreach ( array( 'new_tab', 'track', 'ignore_bots', 'track_admins', 'todo_tasks', 'remove_data' ) as $flag ) {
+		foreach ( array( 'new_tab', 'unknown_any', 'remove_data' ) as $flag ) {
 			$out[ $flag ] = empty( $input[ $flag ] ) ? 0 : 1;
+		}
+		// Settings for optional features keep their saved values while the feature is off, since
+		// its fields aren't on the form.
+		$optional = array(
+			'track'        => Features::TRACKING,
+			'ignore_bots'  => Features::TRACKING,
+			'track_admins' => Features::TRACKING,
+			'todo_tasks'   => Features::TODO,
+		);
+		foreach ( $optional as $flag => $feature ) {
+			$out[ $flag ] = Features::on( $feature ) ? ( empty( $input[ $flag ] ) ? 0 : 1 ) : (int) $current->get( $flag );
+		}
+		if ( ! Features::on( Features::TRACKING ) ) {
+			$out['retention_days'] = (int) $current->get( 'retention_days' );
 		}
 
 		// Only someone who could paste scripts themselves may let ads carry them.
