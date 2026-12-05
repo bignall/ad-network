@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.4.0
+Stable tag: 0.4.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,6 +20,9 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Random rotation that works with page caches; the same ad never shows twice on a page.
 
 == Changelog ==
+
+= 0.4.1 =
+* Support box on Ads → Settings, with optional free registration shared with the other RB Creative Solutions plugins.
 
 = 0.4.0 =
 * Ad categories (Ads → Categories). Ad spots, placements and the widget can show only the ads in one category.
