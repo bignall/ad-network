@@ -16,10 +16,16 @@ use AdNetwork\Sizes;
 
 final class Renderer {
 
-	/** Markup for an ad, or '' if it can't be shown right now. */
-	public static function render( int $ad_id ): string {
-		$size = Sizes::get( Ads::meta( $ad_id, 'size' ) );
-		if ( ! $size ) {
+	/**
+	 * Markup for one size of an ad, or '' if it can't be shown right now.
+	 *
+	 * @param string $size_key The size to show; '' for the ad's first.
+	 */
+	public static function render( int $ad_id, string $size_key = '' ): string {
+		$creatives = Ads::creatives( $ad_id );
+		$creative  = '' === $size_key ? ( $creatives[0] ?? null ) : Ads::creative( $ad_id, $size_key );
+		$size      = $creative ? Sizes::get( $creative['size'] ) : null;
+		if ( ! $creative || ! $size ) {
 			return '';
 		}
 
@@ -29,27 +35,29 @@ final class Renderer {
 			return '';
 		}
 
-		$html = Ads::TYPE_HTML === Ads::type( $ad_id ) ? self::html( $ad_id ) : self::image( $ad_id, $size );
+		$html = Ads::TYPE_HTML === $creative['type'] ? self::html( $ad_id, $creative ) : self::image( $ad_id, $creative, $size );
 
 		/**
 		 * Filter an ad's markup before it is served.
 		 *
 		 * @param string $html  Markup.
 		 * @param int    $ad_id Ad ID.
+		 * @param string $size  Size key shown.
 		 */
-		return (string) apply_filters( 'adn_ad_html', $html, $ad_id );
+		return (string) apply_filters( 'adn_ad_html', $html, $ad_id, $creative['size'] );
 	}
 
 	/**
-	 * @param array{label: string, width: int, height: int, format: string} $size
+	 * @param array{image_id: int, alt: string}                             $creative The size's image.
+	 * @param array{label: string, width: int, height: int, format: string} $size     Its dimensions.
 	 */
-	private static function image( int $ad_id, array $size ): string {
+	private static function image( int $ad_id, array $creative, array $size ): string {
 		$url = Ads::clickUrl( $ad_id );
-		$src = wp_get_attachment_image_url( (int) Ads::meta( $ad_id, 'image_id' ), 'full' );
+		$src = wp_get_attachment_image_url( $creative['image_id'], 'full' );
 		if ( '' === $url || ! $src ) {
 			return '';
 		}
-		$alt = Ads::meta( $ad_id, 'alt' );
+		$alt = $creative['alt'];
 		if ( '' === $alt ) {
 			$alt = get_the_title( $ad_id );
 		}
@@ -65,8 +73,11 @@ final class Renderer {
 		);
 	}
 
-	private static function html( int $ad_id ): string {
-		$html = Ads::meta( $ad_id, 'html' );
+	/**
+	 * @param array{html: string, third_party: int} $creative The size's HTML.
+	 */
+	private static function html( int $ad_id, array $creative ): string {
+		$html = $creative['html'];
 		if ( '' === trim( $html ) ) {
 			return '';
 		}
@@ -76,7 +87,7 @@ final class Renderer {
 
 		// Third-party ad code is served exactly as pasted; our own HTML may use shortcodes such as
 		// [alc_link slug="…"]Buy now[/alc_link].
-		if ( ! Ads::isThirdParty( $ad_id ) ) {
+		if ( ! $creative['third_party'] ) {
 			$html = do_shortcode( $html );
 		}
 		return $html;

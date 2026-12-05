@@ -302,3 +302,42 @@
 .adn-nowrap {
 	white-space: nowrap;
 }
+
+/* Ad sizes: one card per size. */
+.adn-sizes-head h3 {
+	margin: 1em 0 0.3em;
+}
+.adn-sizes {
+	display: grid;
+	gap: 12px;
+	margin-top: 10px;
+}
+.adn-size-card {
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	background: #fff;
+}
+.adn-size-card__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 18px;
+	padding: 10px 12px;
+	background: #f6f7f7;
+	border-bottom: 1px solid #dcdcde;
+	border-radius: 6px 6px 0 0;
+}
+.adn-size-card__type label {
+	margin-right: 10px;
+}
+.adn-size-remove {
+	margin-left: auto !important;
+}
+.adn-size-card__body {
+	padding: 4px 12px 10px;
+}
+.adn-size-card .CodeMirror {
+	height: 220px;
+	border: 1px solid #dcdcde;
+	margin-top: 10px;
+}

@@ -56,6 +56,8 @@ final class Bootstrap {
 			->postTypes( Ads::POST_TYPE )
 			->taxonomies( Ads::TAXONOMY )
 			->task( new Tasks\CleanupTask() )
+			// 0.13.0: ads can have several sizes; existing ads become one-size ads.
+			->migration( '0.13.0', static fn () => Ads::convertSingleSize() )
 			// Connected sites' ads are synced every 15 minutes (nothing to do without connections).
 			->cronSchedule( Sharing\Connections::SCHEDULE, Sharing\Connections::INTERVAL, 'Every 15 minutes (Ad Network)' )
 			->cron( Sharing\Connections::HOOK, Sharing\Connections::SCHEDULE );

@@ -58,10 +58,35 @@ final class ImporterTest extends TestCase {
 		);
 		$this->assertNotNull( $ad );
 		$this->assertSame( 'example.com:42script', $ad['uid'] );
-		$this->assertSame( array( 'medium_rectangle', 'Medium', 300, 3000 ), array( $ad['size']['key'], $ad['size']['label'], $ad['size']['width'], $ad['size']['height'] ) );
+		$this->assertCount( 1, $ad['sizes'], 'A feed from before 0.13.0: its one size.' );
+		$size = $ad['sizes'][0];
+		$this->assertSame( array( 'medium_rectangle', 'Medium', 300, 3000 ), array( $size['size']['key'], $size['size']['label'], $size['size']['width'], $size['size']['height'] ) );
 		$this->assertSame( 5, $ad['rating'] );
 		$this->assertSame( array( 'hero', 'side-bar' ), $ad['categories'] );
-		$this->assertSame( array( 'A banner', '..banner.png' ), array( $ad['image']['alt'], $ad['image']['name'] ) );
+		$this->assertSame( array( 'A banner', '..banner.png' ), array( $size['image']['alt'], $size['image']['name'] ) );
+	}
+
+	public function test_several_sizes_are_read_and_incomplete_ones_left_out(): void {
+		$ad = Importer::clean(
+			array(
+				'uid'   => 'a:1',
+				'url'   => 'https://shop.example',
+				// The old fields (the first size) are ignored when sizes are given.
+				'type'  => 'image',
+				'size'  => array( 'key' => 'leaderboard' ),
+				'image' => array( 'url' => 'https://a.example/x.png' ),
+				'sizes' => array(
+					array( 'size' => array( 'key' => 'leaderboard', 'width' => 728, 'height' => 90 ), 'type' => 'image', 'image' => array( 'url' => 'https://a.example/x.png' ) ),
+					array( 'size' => array( 'key' => 'medium_rectangle', 'width' => 300, 'height' => 250 ), 'type' => 'html', 'html' => '<p>Hi</p>', 'third_party' => true ),
+					array( 'size' => array( 'key' => 'square' ), 'type' => 'image', 'image' => array() ),
+					array( 'size' => array( 'key' => 'leaderboard', 'width' => 728, 'height' => 90 ), 'type' => 'html', 'html' => 'twice' ),
+					array( 'size' => array(), 'type' => 'html', 'html' => 'no size' ),
+				),
+			)
+		);
+		$this->assertSame( array( 'leaderboard', 'medium_rectangle' ), array_map( static fn ( $s ) => $s['size']['key'], $ad['sizes'] ) );
+		$this->assertSame( array( 'image', 'html' ), array_column( $ad['sizes'], 'type' ) );
+		$this->assertTrue( $ad['sizes'][1]['third_party'] );
 	}
 
 	public function test_incomplete_ads_are_refused(): void {
@@ -81,12 +106,13 @@ final class ImporterTest extends TestCase {
 		$this->assertNotNull( Importer::clean( array_merge( $base, array( 'image' => array( 'data' => 'iVBORw0KGgo=' ) ) ) ), 'An embedded image.' );
 		$this->assertNull( Importer::clean( array_merge( $base, array( 'type' => 'html', 'html' => '  ' ) ) ), 'Empty HTML.' );
 		$html = Importer::clean( array_merge( $base, array( 'type' => 'html', 'html' => '<p>Hi</p>', 'url' => '', 'image' => array() ) ) );
-		$this->assertSame( 'html', $html['type'] ?? null, 'An HTML ad needs no link or image.' );
+		$this->assertSame( 'html', $html['sizes'][0]['type'] ?? null, 'An HTML ad needs no link or image.' );
+		$this->assertNull( Importer::clean( array_merge( $base, array( 'sizes' => array() ) ) ), 'No sizes in the list.' );
 	}
 
 	public function test_missing_rating_gets_the_default(): void {
 		$ad = Importer::clean( array( 'uid' => 'a:1', 'type' => 'html', 'html' => 'x', 'size' => array( 'key' => 'square' ) ) );
 		$this->assertSame( 3, $ad['rating'] );
-		$this->assertFalse( $ad['third_party'] );
+		$this->assertFalse( $ad['sizes'][0]['third_party'] );
 	}
 }

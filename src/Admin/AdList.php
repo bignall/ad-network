@@ -52,8 +52,7 @@ final class AdList {
 			}
 			$out[ $key ] = $label;
 			if ( 'title' === $key ) {
-				$out['adn_size']   = __( 'Size', 'ad-network' );
-				$out['adn_type']   = __( 'Type', 'ad-network' );
+				$out['adn_size']   = __( 'Sizes', 'ad-network' );
 				$out['adn_link']   = __( 'Link', 'ad-network' );
 				$out['adn_rating'] = __( 'Rating', 'ad-network' );
 				if ( ! Features::on( Features::STATS ) ) {
@@ -74,14 +73,19 @@ final class AdList {
 	public static function column( string $column, int $ad_id ): void {
 		switch ( $column ) {
 			case 'adn_size':
-				$size = Ads::meta( $ad_id, 'size' );
-				echo esc_html( '' === $size ? '—' : Sizes::label( $size ) );
-				if ( '' !== $size && ! Sizes::isEnabled( $size ) ) {
-					echo '<br><span class="description">' . esc_html__( 'Size turned off', 'ad-network' ) . '</span>';
+				// One line per size: "Leaderboard (728×90) · Image".
+				$lines = array();
+				foreach ( Ads::creatives( $ad_id ) as $creative ) {
+					$type = Ads::TYPE_HTML === $creative['type']
+						? ( $creative['third_party'] ? __( 'Third-party code', 'ad-network' ) : __( 'HTML', 'ad-network' ) )
+						: __( 'Image', 'ad-network' );
+					$line = esc_html( Sizes::label( $creative['size'] ) . ' · ' . $type );
+					if ( ! Sizes::isEnabled( $creative['size'] ) ) {
+						$line .= ' <span class="description">(' . esc_html__( 'size turned off', 'ad-network' ) . ')</span>';
+					}
+					$lines[] = $line;
 				}
-				break;
-			case 'adn_type':
-				echo esc_html( Ads::TYPE_HTML === Ads::type( $ad_id ) ? ( Ads::isThirdParty( $ad_id ) ? __( 'Third-party code', 'ad-network' ) : __( 'HTML', 'ad-network' ) ) : __( 'Image', 'ad-network' ) );
+				echo $lines ? implode( '<br>', $lines ) : '—'; // phpcs:ignore WordPress.Security.EscapeOutput -- Escaped above.
 				break;
 			case 'adn_link':
 				$link_id = (int) Ads::meta( $ad_id, 'link_id' );
