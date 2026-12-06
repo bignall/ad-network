@@ -174,3 +174,82 @@
 .adn-list-ad:has(> .adn-slot--empty) {
 	display: none;
 }
+
+/*
+ * Sticky bar and popup. Hidden until the loader has an ad for them.
+ */
+.adn-float[hidden] {
+	display: none !important;
+}
+
+.adn-float {
+	position: fixed;
+	z-index: 99990;
+	left: 0;
+	right: 0;
+}
+
+.adn-float .adn-slot {
+	margin: 0 auto;
+}
+
+.adn-float__box {
+	position: relative;
+}
+
+.adn-float__close {
+	position: absolute;
+	z-index: 1;
+	top: 4px;
+	right: 4px;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, 0.7);
+	color: #fff;
+	font: 20px/28px sans-serif;
+	text-align: center;
+	cursor: pointer;
+}
+
+.adn-float__close:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 2px;
+}
+
+.adn-float--sticky {
+	background: rgba(255, 255, 255, 0.97);
+	box-shadow: 0 0 12px rgba(0, 0, 0, 0.15);
+	padding: 4px 36px;
+}
+
+.adn-float--bottom {
+	bottom: 0;
+}
+
+.adn-float--top {
+	top: var(--wp-admin--admin-bar--height, 0);
+}
+
+.adn-float--popup {
+	z-index: 99995; /* Above a sticky bar. */
+	top: 0;
+	bottom: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	background: rgba(0, 0, 0, 0.6);
+}
+
+.adn-float--popup .adn-float__box {
+	max-width: 100%;
+	max-height: 100%;
+	overflow: auto;
+	padding: 36px 12px 12px;
+	border-radius: 6px;
+	background: #fff;
+	box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}

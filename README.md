@@ -23,8 +23,9 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 2.14 | Ads in several sizes, each an image or HTML; several versions of one size | Done (0.13.0, 0.13.1) |
 | 3.1 | Frequency caps per visitor: for the whole ad, each size or each version | Done (0.14.0) |
 | 3.2 | Scheduling: start and end, days of the week, hours of the day | Done (0.15.0) |
-| 3.3 | Per-post opt-out: all ads, only placed spots, or none | **Done (0.16.0)** |
-| 3 | Popup and sticky placements, targeting | Planned |
+| 3.3 | Per-post opt-out: all ads, only placed spots, or none | Done (0.16.0) |
+| 3.4 | Sticky bar and popup placements | **Done (0.17.0)** |
+| 3 | Targeting | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
@@ -133,6 +134,23 @@ site.
 
 There's also an **Ad Slot** widget with the same choices, including the placement. Spots added to the page after load can
 be filled with `window.adnLoad()`.
+
+**Sticky bar and popup:** two built-in placements in **Ads → Settings → Placements**, off until
+turned on, each with a category and desktop and phone sizes like the others.
+
+- **Sticky bar:** pinned to the bottom or top of the screen (below the admin bar). The page gets
+  padding so the bar doesn't cover it.
+- **Popup:** in the middle of the screen over a dimmed page. It opens after N seconds or once the
+  visitor scrolls N% down; a page too short to scroll counts as scrolled. Its ad is only asked for
+  when it opens, and never repeats an ad already on the page.
+- **Closing:** both have a close button; the popup also closes with Escape or a click on the dimmed
+  page. Each has **Once closed, stays closed for**: this page only, the rest of the visit
+  (sessionStorage), a day or a week (localStorage `adnClosed`). A closed one isn't asked for again
+  until then.
+- **When there's no ad:** neither shows if there's no ad for it (on phones, that includes a phone
+  size of "Hide on phones").
+- **Where they show:** they're automatic placements, so a post set to "Only ad spots placed on this
+  page" or "No ads" doesn't get them.
 
 **Etch:** use the shortcode in a Shortcode/Code element. Etch also passes the Ad Spot block
 through to the front end when a page has one, but shows it only as a placeholder in its own

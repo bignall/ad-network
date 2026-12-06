@@ -195,7 +195,47 @@ final class Frontend {
 	public static function footer(): void {
 		if ( self::automatic() ) {
 			echo Slot::forPlacement( 'footer' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo self::floating( 'sticky' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo self::floating( 'popup' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
+	}
+
+	/**
+	 * A sticky bar or popup: hidden until the loader has an ad for it (and, for the popup, until it
+	 * opens), with a close button. The loader skips it if the visitor closed it recently.
+	 */
+	public static function floating( string $key ): string {
+		$config = Placements::config( $key );
+		if ( ! $config || empty( $config['enabled'] ) ) {
+			return '';
+		}
+		$slot = Slot::forPlacement( $key );
+		if ( '' === $slot ) {
+			return '';
+		}
+		$close = sprintf(
+			'<button type="button" class="adn-float__close" data-adn-close aria-label="%s"><span aria-hidden="true">&times;</span></button>',
+			esc_attr__( 'Close ad', 'ad-network' )
+		);
+		if ( 'popup' === $key ) {
+			return sprintf(
+				'<div class="adn-float adn-float--popup" data-adn-float="popup" data-adn-lazy data-adn-trigger="%s" data-adn-delay="%d" data-adn-scroll="%d" data-adn-closed-for="%s" hidden><div class="adn-float__box" role="dialog" aria-modal="true" aria-label="%s">%s%s</div></div>',
+				esc_attr( (string) $config['trigger'] ),
+				(int) $config['delay'],
+				(int) $config['scroll'],
+				esc_attr( (string) $config['closed_for'] ),
+				esc_attr__( 'Advertisement', 'ad-network' ),
+				$close,
+				$slot
+			);
+		}
+		return sprintf(
+			'<div class="adn-float adn-float--sticky adn-float--%s" data-adn-float="sticky" data-adn-closed-for="%s" hidden><div class="adn-float__box">%s%s</div></div>',
+			esc_attr( 'top' === $config['position'] ? 'top' : 'bottom' ),
+			esc_attr( (string) $config['closed_for'] ),
+			$close,
+			$slot
+		);
 	}
 
 	/**
