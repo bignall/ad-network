@@ -432,7 +432,7 @@
 			return parseInt( slot.getAttribute( 'data-adn-ad' ), 10 ) || 0;
 		} ).filter( Boolean );
 
-		return post( '/serve', { page: config.pageId || 0, slots: request, exclude: shown, seen: seenForRequest() }, true )
+		return post( '/serve', { page: config.pageId || 0, slots: request, exclude: shown, seen: seenForRequest(), context: config.context || {}, device: mobile ? 'mobile' : 'desktop' }, true )
 			.then( function ( data ) {
 				var ads = ( data && data.ads ) || {};
 				var lists = [];

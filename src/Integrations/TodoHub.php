@@ -22,6 +22,7 @@ namespace AdNetwork\Integrations;
 
 use AdNetwork\Ads;
 use AdNetwork\Schedule;
+use AdNetwork\Targeting;
 use AdNetwork\Placements;
 use AdNetwork\Settings;
 use AdNetwork\Sizes;
@@ -203,6 +204,10 @@ final class TodoHub {
 		$schedule = Schedule::get( $ad_id );
 		if ( ! Schedule::isEmpty( $schedule ) && Schedule::ENDED === Schedule::status( $schedule, time(), wp_timezone() ) ) {
 			$problems[] = __( 'Its schedule has ended, so it no longer shows. Change the end date, or switch it to Draft.', 'ad-network' );
+		}
+
+		if ( Targeting::get( $ad_id )['missing'] ) {
+			$problems[] = __( 'It came from another site and the categories or tags it\'s meant to show on aren\'t here, so it doesn\'t show. Choose where it should show under Targeting.', 'ad-network' );
 		}
 
 		$link_id = (int) Ads::meta( $ad_id, 'link_id' );

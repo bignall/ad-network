@@ -1,6 +1,6 @@
 <?php
 /**
- * The ad edit screen: its sizes (each an image or HTML), link, star rating, frequency caps and schedule.
+ * The ad edit screen: its sizes (each an image or HTML), link, star rating, frequency caps, schedule and targeting.
  *
  * @package AdNetwork
  */
@@ -12,6 +12,7 @@ namespace AdNetwork\Admin;
 use AdNetwork\Ads;
 use AdNetwork\Caps;
 use AdNetwork\Schedule;
+use AdNetwork\Targeting;
 use AdNetwork\App;
 use AdNetwork\Features;
 use AdNetwork\Integrations\LinkCloaker;
@@ -44,7 +45,7 @@ final class AdEditor {
 		wp_enqueue_media();
 		$editor = wp_enqueue_code_editor( array( 'type' => 'text/html' ) );
 		wp_enqueue_style( 'adn-admin', App::url( 'assets/admin.css' ), array(), App::version() );
-		wp_enqueue_script( 'adn-admin', App::url( 'assets/admin.js' ), array( 'jquery' ), App::version(), true );
+		wp_enqueue_script( 'adn-admin', App::url( 'assets/admin.js' ), array( 'jquery', 'wp-api-fetch' ), App::version(), true );
 		wp_localize_script(
 			'adn-admin',
 			'adnAdmin',
@@ -56,6 +57,8 @@ final class AdEditor {
 					'useImage'    => __( 'Use this image', 'ad-network' ),
 					'mismatch'    => __( 'This image is %1$s×%2$s; the size is %3$s×%4$s. It will be scaled to fit.', 'ad-network' ),
 					'removeLast'  => __( 'An ad needs at least one size. Choose a different size or image instead.', 'ad-network' ),
+					'remove'      => __( 'Remove', 'ad-network' ),
+					'noResults'   => __( 'Nothing found.', 'ad-network' ),
 				),
 			)
 		);
@@ -159,8 +162,157 @@ final class AdEditor {
 
 		<?php self::renderSchedule( $id ); ?>
 
+		<?php self::renderTargeting( $id ); ?>
+
 		<p class="description"><?php esc_html_e( 'Publish the ad to put it in rotation. Switch it to Draft to pause it.', 'ad-network' ); ?></p>
 		<?php
+	}
+
+	/** The Targeting section: device, and where the ad only shows and never shows. */
+	private static function renderTargeting( int $id ): void {
+		$targeting = Targeting::get( $id );
+		?>
+		<div class="adn-sizes-head">
+			<h3><?php esc_html_e( 'Targeting', 'ad-network' ); ?></h3>
+			<p class="description"><?php esc_html_e( 'Where the ad shows. Leave it all blank to show it everywhere. "Only show on" shows it just on pages that match something there; "Never show on" leaves out pages that match anything there. A category covers its child categories, and its archive page.', 'ad-network' ); ?></p>
+		</div>
+		<?php if ( $targeting['missing'] ) : ?>
+			<p class="adn-warning"><?php esc_html_e( 'This ad came from another site, and the categories or tags it\'s meant to show on aren\'t on this site, so it doesn\'t show. Choose where it should show and update the ad.', 'ad-network' ); ?></p>
+		<?php endif; ?>
+		<input type="hidden" name="adn[targeting_sent]" value="1">
+		<table class="form-table adn-ad-form" role="presentation">
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Devices', 'ad-network' ); ?></th>
+				<td>
+					<fieldset>
+						<legend class="screen-reader-text"><?php esc_html_e( 'Devices', 'ad-network' ); ?></legend>
+						<?php
+						$devices = array(
+							''                         => __( 'Phones and desktops', 'ad-network' ),
+							Targeting::DEVICE_DESKTOP => __( 'Desktops only', 'ad-network' ),
+							Targeting::DEVICE_MOBILE  => __( 'Phones only', 'ad-network' ),
+						);
+						foreach ( $devices as $value => $label ) :
+							?>
+							<label class="adn-schedule-day"><input type="radio" name="adn[targeting][device]" value="<?php echo esc_attr( $value ); ?>" <?php checked( $targeting['device'], $value ); ?>> <?php echo esc_html( $label ); ?></label>
+						<?php endforeach; ?>
+					</fieldset>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Only show on', 'ad-network' ); ?></th>
+				<td><?php self::renderTargetList( 'include', $targeting['include'] ); ?></td>
+			</tr>
+			<tr>
+				<th scope="row"><?php esc_html_e( 'Never show on', 'ad-network' ); ?></th>
+				<td><?php self::renderTargetList( 'exclude', $targeting['exclude'] ); ?></td>
+			</tr>
+		</table>
+		<?php
+	}
+
+	/**
+	 * One targeting list: kinds of page, categories and tags, and specific posts.
+	 *
+	 * @param string                                                     $which "include" or "exclude".
+	 * @param array{kinds: list<string>, terms: list<int>, posts: list<int>} $list  The list.
+	 */
+	private static function renderTargetList( string $which, array $list ): void {
+		$name = 'adn[targeting][' . $which . ']';
+		?>
+		<div class="adn-target">
+			<details class="adn-target__part" <?php echo $list['kinds'] ? 'open' : ''; ?>>
+				<summary><?php esc_html_e( 'Kinds of page', 'ad-network' ); ?><?php echo $list['kinds'] ? ' (' . esc_html( (string) count( $list['kinds'] ) ) . ')' : ''; ?></summary>
+				<div class="adn-target__box">
+					<?php foreach ( Targeting::kindChoices() as $kind => $label ) : ?>
+						<label><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[kinds][]" value="<?php echo esc_attr( $kind ); ?>" <?php checked( in_array( $kind, $list['kinds'], true ) ); ?>> <?php echo esc_html( $label ); ?></label>
+					<?php endforeach; ?>
+				</div>
+			</details>
+			<?php foreach ( self::targetTaxonomies() as $taxonomy ) : ?>
+				<?php
+				$terms = get_terms(
+					array(
+						'taxonomy'   => $taxonomy->name,
+						'hide_empty' => false,
+						'number'     => 300,
+						'orderby'    => 'name',
+					)
+				);
+				if ( ! is_array( $terms ) || ! $terms ) {
+					continue;
+				}
+				$chosen = array_filter( $terms, static fn ( \WP_Term $t ): bool => in_array( (int) $t->term_id, $list['terms'], true ) );
+				?>
+				<details class="adn-target__part" <?php echo $chosen ? 'open' : ''; ?>>
+					<summary><?php echo esc_html( $taxonomy->labels->name ); ?><?php echo $chosen ? ' (' . esc_html( (string) count( $chosen ) ) . ')' : ''; ?></summary>
+					<div class="adn-target__box adn-target__box--scroll">
+						<?php foreach ( self::termsInOrder( $terms ) as $depth_term ) : ?>
+							<?php list( $term, $depth ) = $depth_term; ?>
+							<label style="padding-left: <?php echo esc_attr( (string) ( $depth * 16 ) ); ?>px"><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[terms][]" value="<?php echo esc_attr( (string) $term->term_id ); ?>" <?php checked( in_array( (int) $term->term_id, $list['terms'], true ) ); ?>> <?php echo esc_html( $term->name ); ?></label>
+						<?php endforeach; ?>
+					</div>
+				</details>
+			<?php endforeach; ?>
+			<details class="adn-target__part" <?php echo $list['posts'] ? 'open' : ''; ?>>
+				<summary><?php esc_html_e( 'Specific posts and pages', 'ad-network' ); ?><?php echo $list['posts'] ? ' (' . esc_html( (string) count( $list['posts'] ) ) . ')' : ''; ?></summary>
+				<div class="adn-target__box adn-target-posts" data-name="<?php echo esc_attr( $name ); ?>[posts][]">
+					<ul class="adn-target-posts__chosen">
+						<?php foreach ( $list['posts'] as $post_id ) : ?>
+							<li><input type="hidden" name="<?php echo esc_attr( $name ); ?>[posts][]" value="<?php echo esc_attr( (string) $post_id ); ?>"><?php echo esc_html( get_the_title( $post_id ) ?: '#' . $post_id ); ?> <button type="button" class="button-link button-link-delete adn-target-posts__remove"><?php esc_html_e( 'Remove', 'ad-network' ); ?></button></li>
+						<?php endforeach; ?>
+					</ul>
+					<label class="screen-reader-text" for="adn-target-<?php echo esc_attr( $which ); ?>-search"><?php esc_html_e( 'Find a post or page', 'ad-network' ); ?></label>
+					<input type="search" class="regular-text adn-target-posts__search" id="adn-target-<?php echo esc_attr( $which ); ?>-search" placeholder="<?php esc_attr_e( 'Find a post or page…', 'ad-network' ); ?>" autocomplete="off">
+					<ul class="adn-target-posts__results"></ul>
+				</div>
+			</details>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Taxonomies an ad can target: public ones with archive pages, other than the ads' own.
+	 *
+	 * @return list<\WP_Taxonomy>
+	 */
+	private static function targetTaxonomies(): array {
+		$out = array();
+		foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $taxonomy ) {
+			if ( in_array( $taxonomy->name, array( Ads::TAXONOMY, 'post_format' ), true ) || ! is_taxonomy_viewable( $taxonomy ) ) {
+				continue;
+			}
+			$out[] = $taxonomy;
+		}
+		return $out;
+	}
+
+	/**
+	 * Terms with children under their parents, with their depth.
+	 *
+	 * @param list<\WP_Term> $terms Terms.
+	 * @return list<array{0: \WP_Term, 1: int}>
+	 */
+	private static function termsInOrder( array $terms ): array {
+		$children = array();
+		$ids      = array();
+		foreach ( $terms as $term ) {
+			$ids[ (int) $term->term_id ] = true;
+		}
+		foreach ( $terms as $term ) {
+			// A parent outside the list (past the limit): show it at the top level.
+			$parent                = isset( $ids[ (int) $term->parent ] ) ? (int) $term->parent : 0;
+			$children[ $parent ][] = $term;
+		}
+		$out  = array();
+		$walk = static function ( int $parent, int $depth ) use ( &$walk, &$out, $children ): void {
+			foreach ( $children[ $parent ] ?? array() as $term ) {
+				$out[] = array( $term, $depth );
+				$walk( (int) $term->term_id, $depth + 1 );
+			}
+		};
+		$walk( 0, 0 );
+		return $out;
 	}
 
 	/** The Schedule section: start, end, days and hours. */
@@ -484,6 +636,11 @@ final class AdEditor {
 		Ads::setMeta( $post_id, 'url', $url );
 
 		Ads::setMeta( $post_id, 'rating', Ads::clampRating( (int) ( $in['rating'] ?? Ads::DEFAULT_RATING ) ) );
+
+		if ( ! empty( $in['targeting_sent'] ) ) {
+			// Saving here replaces targeting that came from another site (and its "missing" flag).
+			Targeting::set( $post_id, is_array( $in['targeting'] ?? null ) ? $in['targeting'] : array() );
+		}
 
 		if ( ! empty( $in['schedule_sent'] ) ) {
 			Schedule::set( $post_id, self::scheduleFromForm( is_array( $in['schedule'] ?? null ) ? $in['schedule'] : array() ) );

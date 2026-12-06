@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.17.0
+Stable tag: 0.18.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,6 +16,7 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Rate each ad 1–5 stars: higher-rated ads are shown more often.
 * Frequency caps: limit how often one visitor sees an ad ("3 times a day", "once an hour for each size"), counted in the visitor's browser with nothing stored on your server.
 * Scheduling: run an ad between two dates, on certain days of the week, or during certain hours.
+* Targeting: show an ad only on certain categories, tags, posts, pages or kinds of page, or never on them, and on phones, desktops or both.
 * Turn ads off on any post or page, or keep only the ad spots you placed there.
 * Place an ad spot anywhere with the Ad Spot block, the [adn_slot category="hero"] shortcode (works in Etch), a widget or a template tag.
 * A spot shows ads of any size from its category, or only one size with the space reserved so the page doesn't move.
@@ -27,6 +28,11 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.18.0 =
+* Targeting: under Targeting in the ad editor, choose phones and desktops, desktops only or phones only, and two lists: "Only show on" and "Never show on". Each can have kinds of page (home page, blog page, archives, search results, single posts or pages), categories and tags, and specific posts and pages.
+* A category covers its child categories. "Never show on" wins over "Only show on". It's checked at serve time, so it works behind page caches.
+* Targeting goes along when ads are shared, imported or synced (categories and tags by slug; specific posts stay behind). An ad whose targeting can't be matched on the other site waits as "Targeting needs choosing". The Ads list shows "Targeted".
 
 = 0.17.0 =
 * New placements: a sticky bar pinned to the bottom or top of the screen, and a popup that opens after a delay or once the visitor scrolls part way down. Both are off until you turn them on in Ads → Settings → Placements.

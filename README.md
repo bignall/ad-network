@@ -24,8 +24,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 3.1 | Frequency caps per visitor: for the whole ad, each size or each version | Done (0.14.0) |
 | 3.2 | Scheduling: start and end, days of the week, hours of the day | Done (0.15.0) |
 | 3.3 | Per-post opt-out: all ads, only placed spots, or none | Done (0.16.0) |
-| 3.4 | Sticky bar and popup placements | **Done (0.17.0)** |
-| 3 | Targeting | Planned |
+| 3.4 | Sticky bar and popup placements | Done (0.17.0) |
+| 3.5 | Targeting: categories and tags, posts and pages, kinds of page, phones or desktops | **Done (0.18.0)** |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
@@ -63,6 +63,19 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
   page caches. The Ads list shows "Starts …", "Scheduled" or "Ended", and Todo Hub flags a
   published ad whose schedule has ended. Stored in `_adn_schedule` (see `src/Schedule.php`); it
   travels with shared and synced ads.
+- **Targeting.** Under **Targeting** in the ad editor, an ad can be limited to **phones and
+  desktops**, **desktops only** or **phones only** (the same 768px line the placements use), and
+  given two lists. **Only show on** shows it only on pages that match something in the list;
+  **Never show on** leaves it out of pages that match anything, and wins over the first. Each list
+  can have kinds of page (home page, blog page, archives, search results, single posts, pages or
+  any public post type), categories, tags and other public taxonomies (a category covers its
+  child categories and their archives), and specific posts and pages found with a search. The
+  page's own details are put in the page with the loader and checked at `/serve`, so it works
+  behind page caches. Stored in `_adn_targeting` (see `src/Targeting.php`). Shared and synced ads
+  keep their kinds of page and match categories and tags by slug; specific posts are left behind,
+  and an ad whose "Only show on" was only posts, or whose terms don't exist on the other site,
+  is marked **Targeting needs choosing** and isn't shown until someone picks again (Todo Hub
+  flags it too). The Ads list shows "Targeted".
 - **Ads on one post or page.** Each post, page and public custom post type has an **Ads** box on
   its edit screen: **Show ads** (the default), **Only ad spots placed on this page** (no automatic
   header, footer, in-content, theme hook or between-posts placements; Ad Spot blocks, shortcodes

@@ -47,7 +47,7 @@ final class Ads {
 	/** Most sizes one ad can have. */
 	public const MAX_SIZES = 20;
 
-	private const CACHE_KEY = 'adn_servable_v5';
+	private const CACHE_KEY = 'adn_servable_v6';
 
 	public const META = array(
 		'size'        => '_adn_size',        // Size key, see Sizes.
@@ -473,6 +473,7 @@ final class Ads {
 				'categories' => self::categories( $id ),
 				'caps'       => Caps::get( $id ),
 				'schedule'   => Schedule::get( $id ), // Checked when serving: the list is cached.
+				'targeting'  => Targeting::get( $id ), // Checked against the page when serving.
 			);
 		}
 

@@ -21,6 +21,7 @@ namespace AdNetwork\Sharing;
 use AdNetwork\Ads;
 use AdNetwork\Caps;
 use AdNetwork\Schedule;
+use AdNetwork\Targeting;
 use AdNetwork\Settings;
 use AdNetwork\Sizes;
 
@@ -248,6 +249,7 @@ final class Importer {
 			Ads::setMeta( $id, 'rating', $ad['rating'] );
 			Caps::set( $id, $ad['caps'] );
 			Schedule::set( $id, $ad['schedule'] );
+			Targeting::set( $id, $ad['targeting'] );
 			update_post_meta( $id, self::META_UID, $ad['uid'] );
 			update_post_meta( $id, self::META_HASH, $hash );
 			if ( '' !== $connection ) {
@@ -279,7 +281,7 @@ final class Importer {
 	 * Sizes that are incomplete are left out.
 	 *
 	 * @param array<string, mixed> $raw Ad.
-	 * @return array{uid: string, url: string, rating: int, caps: list<array{limit: int, period: string, per: string}>, schedule: array{start: int, end: int, days: list<int>, from: int, to: int}, categories: list<string>, sizes: list<array{size: array{key: string, label: string, width: int, height: int, format: string}, type: string, third_party: bool, html: string, image: array{url: string, alt: string, name: string, data: string}}>}|null
+	 * @return array{uid: string, url: string, rating: int, caps: list<array{limit: int, period: string, per: string}>, schedule: array{start: int, end: int, days: list<int>, from: int, to: int}, targeting: array<string, mixed>, categories: list<string>, sizes: list<array{size: array{key: string, label: string, width: int, height: int, format: string}, type: string, third_party: bool, html: string, image: array{url: string, alt: string, name: string, data: string}}>}|null
 	 */
 	public static function clean( array $raw ): ?array {
 		$ad   = array(
@@ -288,6 +290,8 @@ final class Importer {
 			'rating'     => Ads::clampRating( (int) ( $raw['rating'] ?? Ads::DEFAULT_RATING ) ),
 			'caps'       => Caps::clean( is_array( $raw['caps'] ?? null ) ? $raw['caps'] : array() ),
 			'schedule'   => Schedule::clean( is_array( $raw['schedule'] ?? null ) ? $raw['schedule'] : array() ),
+			// Terms are matched here by taxonomy and slug.
+			'targeting'  => Targeting::import( $raw['targeting'] ?? array() ),
 			'categories' => array_values( array_unique( array_filter( array_map( static fn ( $c ): string => sanitize_title( (string) $c ), (array) ( $raw['categories'] ?? array() ) ) ) ) ),
 			'sizes'      => array(),
 		);
