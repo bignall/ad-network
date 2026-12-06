@@ -1,0 +1,372 @@
+<?php
+/**
+ * Ads → Credits.
+ *
+ * - Administrators see every member's balance, give or take credits by hand, and read the whole
+ *   ledger (or one member's).
+ * - Members see their own balance and history.
+ *
+ * The menu item takes the name credits have on this site.
+ *
+ * @package AdNetwork
+ */
+
+declare(strict_types=1);
+
+namespace AdNetwork\Admin;
+
+use AdNetwork\Ads;
+use AdNetwork\App;
+use AdNetwork\Credits\Credits;
+use AdNetwork\Credits\Ledger;
+use AdNetwork\Members;
+
+final class CreditsPage {
+
+	public const SLUG = 'adn-credits';
+
+	/** Seeing every balance and changing them. */
+	public const MANAGE = 'manage_options';
+
+	private const ACTION = 'adn_credit_adjust';
+
+	private const PER_PAGE = 50;
+
+	public static function init(): void {
+		add_action( 'admin_menu', array( self::class, 'menu' ) );
+		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
+		add_action( 'admin_post_' . self::ACTION, array( self::class, 'adjust' ) );
+	}
+
+	/**
+	 * @param array<string, scalar> $args Query args.
+	 */
+	public static function url( array $args = array() ): string {
+		return add_query_arg(
+			array_merge( array( 'post_type' => Ads::POST_TYPE, 'page' => self::SLUG ), $args ),
+			admin_url( 'edit.php' )
+		);
+	}
+
+	public static function menu(): void {
+		if ( current_user_can( self::MANAGE ) ) {
+			$cap = self::MANAGE;
+		} elseif ( Members::isMember() ) {
+			$cap = 'read';
+		} else {
+			return;
+		}
+		add_submenu_page( 'edit.php?post_type=' . Ads::POST_TYPE, Credits::title(), Credits::title(), $cap, self::SLUG, array( self::class, 'render' ), 3 );
+	}
+
+	public static function assets( string $hook ): void {
+		if ( str_ends_with( $hook, '_page_' . self::SLUG ) || 'index.php' === $hook ) {
+			wp_enqueue_style( 'adn-admin', App::url( 'assets/admin.css' ), array(), App::version() );
+		}
+	}
+
+	/**
+	 * A ledger time (UTC) in the site's date and time format.
+	 *
+	 * @param string $gmt `Y-m-d H:i:s` in UTC.
+	 */
+	public static function when( string $gmt ): string {
+		$time = strtotime( $gmt . ' UTC' );
+		return false === $time ? '' : wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $time );
+	}
+
+	/**
+	 * People who can hold credits: members, and anyone who has a balance from before.
+	 *
+	 * @return list<\WP_User>
+	 */
+	public static function holders(): array {
+		$roles = array_merge( array( Members::ROLE ), Members::extraRoles() );
+		$users = array();
+		foreach ( get_users( array( 'role__in' => $roles, 'orderby' => 'display_name' ) ) as $user ) {
+			$users[ $user->ID ] = $user;
+		}
+		foreach ( get_users( array( 'meta_key' => Ledger::BALANCE_META, 'orderby' => 'display_name' ) ) as $user ) { // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Admin screen.
+			$users[ $user->ID ] = $user;
+		}
+		uasort( $users, static fn ( \WP_User $a, \WP_User $b ) => strcasecmp( $a->display_name, $b->display_name ) );
+		return array_values( $users );
+	}
+
+	/**
+	 * Save a change made by hand.
+	 *
+	 * @internal Hooked to `admin_post_adn_credit_adjust`.
+	 */
+	public static function adjust(): void {
+		if ( ! current_user_can( self::MANAGE ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'ad-network' ), 403 );
+		}
+		check_admin_referer( self::ACTION );
+
+		$user   = absint( $_POST['adn_user'] ?? 0 );
+		$amount = (int) ( $_POST['adn_amount'] ?? 0 );
+		$way    = sanitize_key( wp_unslash( (string) ( $_POST['adn_way'] ?? 'give' ) ) );
+		$note   = sanitize_text_field( wp_unslash( (string) ( $_POST['adn_note'] ?? '' ) ) );
+		$below  = ! empty( $_POST['adn_below_zero'] );
+		$amount = 'take' === $way ? -abs( $amount ) : abs( $amount );
+
+		$result = Ledger::record( $user, $amount, Ledger::ADJUST, $note, 0, null, $below );
+		$back   = array( 'user' => $user );
+		if ( is_wp_error( $result ) ) {
+			// Kept for a minute so the form comes back as it was typed.
+			set_transient(
+				'adn_credit_error_' . get_current_user_id(),
+				array(
+					'message' => $result->get_error_message(),
+					'way'     => $amount < 0 ? 'take' : 'give',
+					'amount'  => abs( $amount ),
+					'note'    => $note,
+					'below'   => $below,
+				),
+				60
+			);
+			$back['adn_error'] = 1;
+		} else {
+			$back['adn_done'] = $result;
+		}
+		wp_safe_redirect( self::url( $back ) );
+		exit;
+	}
+
+	public static function render(): void {
+		$manage = current_user_can( self::MANAGE );
+		if ( ! $manage && ! Members::isMember() ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'ad-network' ), 403 );
+		}
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Filters and notices only.
+		$page = max( 1, absint( $_GET['paged'] ?? 1 ) );
+		$user = $manage ? absint( $_GET['user'] ?? 0 ) : get_current_user_id();
+		$done = absint( $_GET['adn_done'] ?? 0 );
+		$fail = ! empty( $_GET['adn_error'] );
+		// phpcs:enable
+		$typed = array();
+		if ( $fail ) {
+			$typed = get_transient( 'adn_credit_error_' . get_current_user_id() );
+			$typed = is_array( $typed ) ? $typed : array();
+			delete_transient( 'adn_credit_error_' . get_current_user_id() );
+		}
+
+		echo '<div class="wrap adn-credits">';
+		echo '<h1>' . esc_html( Credits::title() ) . '</h1>';
+
+		if ( $done ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Saved.', 'ad-network' ) . '</p></div>';
+		}
+		if ( $fail ) {
+			$message = (string) ( $typed['message'] ?? '' );
+			echo '<div class="notice notice-error"><p>' . esc_html( '' !== $message ? $message : __( 'Nothing was saved.', 'ad-network' ) ) . '</p></div>';
+		}
+
+		if ( $manage ) {
+			self::renderManager( $user, $page, $done, $typed );
+		} else {
+			self::renderMember( $user, $page );
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * What a member sees: their balance and history.
+	 *
+	 * @param int $user User ID.
+	 * @param int $page Page of history.
+	 */
+	private static function renderMember( int $user, int $page ): void {
+		$balance = Ledger::balance( $user );
+		printf(
+			'<div class="adn-credits-card"><span class="adn-credits-card__label">%1$s</span><span class="adn-credits-card__value%2$s">%3$s</span></div>',
+			esc_html__( 'Your balance', 'ad-network' ),
+			$balance < 0 ? ' adn-credits-balance--low' : '',
+			esc_html( Credits::format( $balance ) )
+		);
+		/* translators: %s: what credits are called, e.g. "credits" */
+		echo '<p class="description">' . esc_html( sprintf( __( 'Every change to your %s, newest first.', 'ad-network' ), Credits::name() ) ) . '</p>';
+		self::renderLedger( array( 'user_id' => $user ), $page, false, 0 );
+	}
+
+	/**
+	 * What an administrator sees: the form, balances and the ledger.
+	 *
+	 * @param int $user Member to show, or 0 for all.
+	 * @param int $page Page of the ledger.
+	 * @param int                  $done  Entry just saved, to highlight.
+	 * @param array<string, mixed> $typed What was typed in the form, after a change was refused.
+	 */
+	private static function renderManager( int $user, int $page, int $done, array $typed ): void {
+		$take = 'take' === ( $typed['way'] ?? '' );
+		$holders = self::holders();
+
+		echo '<div class="adn-credits-top">';
+
+		// Give or take.
+		echo '<div class="adn-credits-panel">';
+		/* translators: %s: what credits are called, e.g. "credits" */
+		echo '<h2>' . esc_html( sprintf( __( 'Give or take %s', 'ad-network' ), Credits::name() ) ) . '</h2>';
+		if ( ! $holders ) {
+			echo '<p>' . wp_kses(
+				sprintf(
+					/* translators: %s: link to the Members settings */
+					__( 'There are no members yet. Give someone the Advertiser role, or choose roles that can advertise under <a href="%s">Settings → Members</a>.', 'ad-network' ),
+					esc_url( SettingsPage::url( 'adn-members' ) )
+				),
+				array( 'a' => array( 'href' => true ) )
+			) . '</p>';
+		} else {
+			printf( '<form method="post" action="%s" class="adn-credits-form">', esc_url( admin_url( 'admin-post.php' ) ) );
+			wp_nonce_field( self::ACTION );
+			printf( '<input type="hidden" name="action" value="%s">', esc_attr( self::ACTION ) );
+
+			echo '<p><label for="adn-user">' . esc_html__( 'Member', 'ad-network' ) . '</label><br><select id="adn-user" name="adn_user" required><option value="">' . esc_html__( 'Choose…', 'ad-network' ) . '</option>';
+			foreach ( $holders as $holder ) {
+				printf(
+					'<option value="%1$d" %2$s>%3$s (%4$s)</option>',
+					(int) $holder->ID,
+					selected( $user, (int) $holder->ID, false ),
+					esc_html( $holder->display_name ),
+					esc_html( Credits::format( Ledger::balance( (int) $holder->ID ) ) )
+				);
+			}
+			echo '</select></p>';
+
+			echo '<fieldset class="adn-credits-way"><legend class="screen-reader-text">' . esc_html__( 'Give or take', 'ad-network' ) . '</legend>';
+			echo '<label><input type="radio" name="adn_way" value="give" ' . checked( ! $take, true, false ) . '> ' . esc_html__( 'Give', 'ad-network' ) . '</label> ';
+			echo '<label><input type="radio" name="adn_way" value="take" ' . checked( $take, true, false ) . '> ' . esc_html__( 'Take', 'ad-network' ) . '</label>';
+			echo '</fieldset>';
+
+			echo '<p><label for="adn-amount">' . esc_html__( 'Amount', 'ad-network' ) . '</label><br><input type="number" id="adn-amount" name="adn_amount" min="1" step="1" required class="small-text" value="' . esc_attr( (string) ( $typed['amount'] ?? '' ) ) . '"> ' . esc_html( Credits::name() ) . '</p>';
+			printf(
+				'<p><label for="adn-note">%1$s</label><br><input type="text" id="adn-note" name="adn_note" maxlength="%2$d" class="regular-text" placeholder="%3$s" value="%4$s"></p>',
+				esc_html__( 'Note (the member sees it)', 'ad-network' ),
+				(int) Ledger::NOTE_LENGTH,
+				esc_attr__( 'e.g. Welcome bonus', 'ad-network' ),
+				esc_attr( (string) ( $typed['note'] ?? '' ) )
+			);
+			echo '<p><label><input type="checkbox" name="adn_below_zero" value="1" ' . checked( ! empty( $typed['below'] ), true, false ) . '> ' . esc_html__( 'Allow taking the balance below zero', 'ad-network' ) . '</label></p>';
+			submit_button( __( 'Save', 'ad-network' ), 'primary', 'submit', false );
+			echo '</form>';
+		}
+		echo '</div>';
+
+		// Balances.
+		echo '<div class="adn-credits-panel">';
+		echo '<h2>' . esc_html__( 'Balances', 'ad-network' ) . '</h2>';
+		if ( $holders ) {
+			$total = 0;
+			echo '<table class="widefat striped adn-credits-balances"><thead><tr><th>' . esc_html__( 'Member', 'ad-network' ) . '</th><th class="num">' . esc_html__( 'Balance', 'ad-network' ) . '</th></tr></thead><tbody>';
+			foreach ( $holders as $holder ) {
+				$balance = Ledger::balance( (int) $holder->ID );
+				$total  += $balance;
+				printf(
+					'<tr%1$s><td><a href="%2$s">%3$s</a></td><td class="num%4$s">%5$s</td></tr>',
+					$user === (int) $holder->ID ? ' class="adn-credits-current"' : '',
+					esc_url( self::url( array( 'user' => (int) $holder->ID ) ) ),
+					esc_html( $holder->display_name ),
+					$balance < 0 ? ' adn-credits-balance--low' : '',
+					esc_html( number_format_i18n( $balance ) )
+				);
+			}
+			printf( '</tbody><tfoot><tr><th>%1$s</th><th class="num">%2$s</th></tr></tfoot></table>', esc_html__( 'All members', 'ad-network' ), esc_html( number_format_i18n( $total ) ) );
+		} else {
+			echo '<p>' . esc_html__( 'None yet.', 'ad-network' ) . '</p>';
+		}
+		echo '</div>';
+
+		echo '</div>';
+
+		// Ledger.
+		if ( $user ) {
+			$who = get_userdata( $user );
+			echo '<h2>' . esc_html(
+				sprintf(
+					/* translators: %s: member's name */
+					__( 'History: %s', 'ad-network' ),
+					$who ? $who->display_name : sprintf( /* translators: %d: user ID */ __( 'Deleted user #%d', 'ad-network' ), $user )
+				)
+			) . ' <a class="page-title-action" href="' . esc_url( self::url() ) . '">' . esc_html__( 'Everyone', 'ad-network' ) . '</a></h2>';
+		} else {
+			echo '<h2>' . esc_html__( 'History', 'ad-network' ) . '</h2>';
+		}
+		self::renderLedger( array( 'user_id' => $user ), $page, true, $done );
+	}
+
+	/**
+	 * A page of ledger entries.
+	 *
+	 * @param array{user_id?: int} $filter Filter.
+	 * @param int                  $page   Page.
+	 * @param bool                 $manage Whether it's the administrator's view (member and "by" columns).
+	 * @param int                  $done   Entry to highlight.
+	 */
+	private static function renderLedger( array $filter, int $page, bool $manage, int $done ): void {
+		$result = Ledger::entries( $filter + array( 'page' => $page, 'per_page' => self::PER_PAGE ) );
+		if ( ! $result['rows'] ) {
+			echo '<p>' . esc_html__( 'Nothing yet.', 'ad-network' ) . '</p>';
+			return;
+		}
+		$all_users = $manage && empty( $filter['user_id'] );
+
+		echo '<table class="widefat striped adn-credits-ledger"><thead><tr>';
+		echo '<th>' . esc_html__( 'Date', 'ad-network' ) . '</th>';
+		if ( $all_users ) {
+			echo '<th>' . esc_html__( 'Member', 'ad-network' ) . '</th>';
+		}
+		echo '<th>' . esc_html__( 'What', 'ad-network' ) . '</th>';
+		echo '<th class="num">' . esc_html__( 'Change', 'ad-network' ) . '</th>';
+		echo '<th class="num">' . esc_html__( 'Balance', 'ad-network' ) . '</th>';
+		if ( $manage ) {
+			echo '<th>' . esc_html__( 'By', 'ad-network' ) . '</th>';
+		}
+		echo '</tr></thead><tbody>';
+
+		foreach ( $result['rows'] as $row ) {
+			$amount = (int) $row->amount;
+			$what   = esc_html( Ledger::kindLabel( (string) $row->kind ) );
+			if ( '' !== (string) $row->note ) {
+				$what .= '<br><span class="adn-credits-note">' . esc_html( (string) $row->note ) . '</span>';
+			}
+			printf( '<tr%s>', $done === (int) $row->id ? ' class="adn-credits-current"' : '' );
+			echo '<td>' . esc_html( self::when( (string) $row->created_at ) ) . '</td>';
+			if ( $all_users ) {
+				echo '<td>' . self::userLink( (int) $row->user_id ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in userLink().
+			}
+			echo '<td>' . $what . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+			printf( '<td class="num adn-credits-amount%s">%s</td>', $amount < 0 ? ' adn-credits-amount--out' : '', esc_html( Credits::signed( $amount ) ) );
+			printf( '<td class="num%s">%s</td>', (int) $row->balance < 0 ? ' adn-credits-balance--low' : '', esc_html( number_format_i18n( (int) $row->balance ) ) );
+			if ( $manage ) {
+				echo '<td>' . ( (int) $row->by_user ? esc_html( self::userName( (int) $row->by_user ) ) : esc_html__( 'Automatic', 'ad-network' ) ) . '</td>';
+			}
+			echo '</tr>';
+		}
+		echo '</tbody></table>';
+
+		$pages = (int) ceil( $result['total'] / self::PER_PAGE );
+		if ( $pages > 1 ) {
+			echo '<div class="tablenav"><div class="tablenav-pages">' . wp_kses_post(
+				(string) paginate_links(
+					array(
+						'base'    => add_query_arg( 'paged', '%#%' ),
+						'format'  => '',
+						'current' => $page,
+						'total'   => $pages,
+					)
+				)
+			) . '</div></div>';
+		}
+	}
+
+	private static function userName( int $id ): string {
+		$user = get_userdata( $id );
+		/* translators: %d: user ID */
+		return $user ? $user->display_name : sprintf( __( 'Deleted user #%d', 'ad-network' ), $id );
+	}
+
+	private static function userLink( int $id ): string {
+		return sprintf( '<a href="%s">%s</a>', esc_url( self::url( array( 'user' => $id ) ) ), esc_html( self::userName( $id ) ) );
+	}
+}

@@ -51,6 +51,8 @@ final class Settings {
 			'remove_data'       => 0,
 			'advertiser_roles'  => array(),
 			'review_email'      => '',
+			'credit_name'       => '',
+			'credit_name_one'   => '',
 		);
 	}
 
@@ -149,6 +151,8 @@ final class Settings {
 		$roles                   = array_keys( Members::roleChoices() );
 		$out['advertiser_roles'] = array_values( array_intersect( array_map( 'strval', (array) ( $input['advertiser_roles'] ?? array() ) ), $roles ) );
 		$out['review_email']     = (string) sanitize_email( (string) ( $input['review_email'] ?? '' ) );
+		$out['credit_name']      = Credits\Credits::cleanName( $input['credit_name'] ?? '' );
+		$out['credit_name_one']  = Credits\Credits::cleanName( $input['credit_name_one'] ?? '' );
 
 		$out['content_types'] = array_values( array_filter( array_map( 'sanitize_key', (array) ( $input['content_types'] ?? array() ) ), 'post_type_exists' ) );
 		$out['label']         = sanitize_text_field( (string) ( $input['label'] ?? '' ) );

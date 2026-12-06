@@ -585,3 +585,101 @@
 	flex-wrap: wrap;
 	gap: 6px;
 }
+
+/* Ads → Credits and the members' Dashboard box (0.21.0). */
+.adn-credits-top {
+	display: grid;
+	grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr);
+	gap: 20px;
+	margin: 16px 0 24px;
+	max-width: 1100px;
+}
+@media (max-width: 960px) {
+	.adn-credits-top {
+		grid-template-columns: 1fr;
+	}
+}
+.adn-credits-panel {
+	padding: 4px 20px 16px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+}
+.adn-credits-panel h2 {
+	font-size: 15px;
+}
+.adn-credits-form select,
+.adn-credits-form .regular-text {
+	width: 100%;
+	max-width: 420px;
+}
+.adn-credits-way label {
+	margin-right: 14px;
+}
+.adn-credits-balances,
+.adn-credits-ledger {
+	max-width: 1100px;
+}
+.adn-credits .num {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.adn-credits-current td {
+	background: #fcf9e8 !important;
+}
+.adn-credits-note {
+	color: #50575e;
+}
+.adn-credits-amount,
+.widefat td.adn-credits-amount {
+	color: #008a20;
+	font-weight: 600;
+}
+.adn-credits-amount--out,
+.widefat td.adn-credits-amount--out {
+	color: #50575e;
+}
+.adn-credits-balance--low,
+.widefat td.adn-credits-balance--low {
+	color: #d63638;
+	font-weight: 600;
+}
+.adn-credits-card {
+	display: inline-flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 16px 0 8px;
+	padding: 14px 22px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+}
+.adn-credits-card__label {
+	color: #50575e;
+}
+.adn-credits-card__value {
+	font-size: 28px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+#adn_credits .adn-credits-balance {
+	margin-top: 0;
+	font-size: 24px;
+}
+#adn_credits .adn-credits-latest li {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+}
+#adn_credits .adn-credits-amount {
+	min-width: 48px;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+#adn_credits .adn-credits-when {
+	margin-left: auto;
+	color: #787c82;
+	font-size: 12px;
+	white-space: nowrap;
+}

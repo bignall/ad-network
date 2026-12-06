@@ -123,6 +123,18 @@ final class SettingsPage {
 			placeholder: (string) get_option( 'admin_email' ),
 			type: 'email'
 		);
+		$f->text(
+			'credit_name',
+			__( 'Credits are called', 'ad-network' ),
+			__( 'What members collect and spend, e.g. "points" or "coins". Leave empty for "credits".', 'ad-network' ),
+			placeholder: __( 'credits', 'ad-network' )
+		);
+		$f->text(
+			'credit_name_one',
+			__( 'One of them is a', 'ad-network' ),
+			__( 'The same word for just one, e.g. "point". Leave empty for "credit".', 'ad-network' ),
+			placeholder: __( 'credit', 'ad-network' )
+		);
 	}
 
 	public static function generalTab( Fields $f ): void {

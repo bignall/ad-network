@@ -25,6 +25,7 @@ final class App {
 		Ads::init();
 		Members::init();
 		Review::init();
+		Credits\Credits::init();
 		Settings::init();
 		Rest::init();
 		Sources\Sources::init();
@@ -51,6 +52,7 @@ final class App {
 			Admin\PostAdsBox::init();
 			Admin\SettingsPage::init( $plugin );
 			Admin\SharePage::init( $plugin );
+			Admin\CreditsPage::init();
 			if ( Features::on( Features::STATS ) ) {
 				Admin\StatsPage::init();
 			}

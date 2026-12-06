@@ -27,8 +27,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 3.4 | Sticky bar and popup placements | Done (0.17.0) |
 | 3.5 | Targeting: categories and tags, posts and pages, kinds of page, phones or desktops | Done (0.18.0) |
 | 3.6 | Tabbed ad editor: sizes listed by size and version, state on each tab | Done (0.19.0) |
-| 4.1 | Member accounts (Advertiser role) and a review queue for new ads and edits | **Done (0.20.0)** |
-| 4.2 | Credit ledger | Planned |
+| 4.1 | Member accounts (Advertiser role) and a review queue for new ads and edits | Done (0.20.0) |
+| 4.2 | Credit ledger: balances, history, giving and taking by hand | **Done (0.21.0)** |
 | 4.3 | Earning credits: activity on the site, showing ads, given by the admin | Planned |
 | 4.4 | Spending credits on ads, per view and per click | Planned |
 | 4.5 | Other websites as members: a cross-site exchange | Planned |
@@ -157,6 +157,36 @@ Members are people with an account on this site who run their own ads.
   goes away. The running ad's screen links to the copy while it waits.
 - **Capabilities.** Ads have their own capabilities (`edit_adn_ads`, `publish_adn_ads`, ...),
   given at run time from what a user's roles already allow, so nothing is written to roles.
+
+### Credits
+
+Members hold credits (0.21.0). Earning and spending them come in later releases; for now an
+administrator gives and takes them by hand.
+
+- **The ledger.** Every change is a row in its own table (`{prefix}adn_ledger`): who, how much,
+  the balance after it, what kind of change, a note, who made it and when. Rows are never edited
+  or deleted, so the history always adds up. The latest balance is also kept in user meta
+  (`_adn_credits`) for showing it cheaply.
+- **Never below zero.** Taking more than a member has is refused. On **Ads → Credits** an
+  administrator can tick **Allow taking the balance below zero** to do it anyway; a negative
+  balance can then only go up. Credits don't expire.
+- **Ads → Credits** (administrators): give or take credits with a note the member sees, every
+  member's balance with a total, and the full history or one member's.
+- **What members see.** Their balance in the admin bar (on the site too), a **Your credits** box
+  at the top of their Dashboard, and **Ads → Credits** with their balance and history.
+- **The name.** "Credits" unless renamed under **Ads → Settings → Members** ("points", "coins"...),
+  with a word for one of them. Every screen uses the name.
+- **For developers.** Add an entry from your own code:
+
+  ```php
+  use AdNetwork\Credits\Ledger;
+
+  $id = Ledger::record( $user_id, 25, 'my_bonus', 'Welcome bonus' ); // WP_Error if refused.
+  $balance = Ledger::balance( $user_id );
+  ```
+
+  Name your kind with the `adn_ledger_kinds` filter, and react to new entries with the
+  `adn_ledger_recorded` action.
 
 ## Placing ads
 
@@ -458,3 +488,5 @@ GitHub release with it attached. Notes come from `release-notes/<tag>.md`.
 | `adn_ad_html` | filter | Change an ad's markup before it is served (`$html, $ad_id, $size, $version`) |
 | `adn_share_allow_local` | filter | Allow importing from addresses on private networks (on for local/development sites) |
 | `adn_event_recorded` | action | A new view or click was recorded (`$ad_id, $event, $serve_id`) |
+| `adn_ledger_kinds` | filter | Labels of credit ledger entry kinds (`kind => label`) |
+| `adn_ledger_recorded` | action | A credit ledger entry was saved (`$row`: id, user_id, amount, balance, kind, ref_id, note, by_user, created_at) |

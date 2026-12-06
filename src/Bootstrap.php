@@ -56,6 +56,8 @@ final class Bootstrap {
 			->postTypes( Ads::POST_TYPE )
 			->taxonomies( Ads::TAXONOMY )
 			->task( new Tasks\CleanupTask() )
+			// 0.21.0: members' credits.
+			->tables( Credits\Ledger::table() )
 			// 0.20.0: members who run their own ads (see Members).
 			->role(
 				Members::ROLE,
