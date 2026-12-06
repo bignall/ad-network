@@ -18,6 +18,7 @@ namespace AdNetwork\Serving;
 
 use AdNetwork\Ads;
 use AdNetwork\Placements;
+use AdNetwork\PostAds;
 use AdNetwork\Settings;
 use AdNetwork\Sizes;
 use AdNetwork\Sources\Sources;
@@ -109,6 +110,10 @@ final class Slot {
 	}
 
 	public static function markup( string $placement, string $desktop, string $mobile, string $category = '' ): string {
+		// "No ads" in the post's Ads box: also the ads mixed into content source lists.
+		if ( ! PostAds::allowsAny( PostAds::current() ) ) {
+			return '';
+		}
 		$d = '' !== $desktop && self::usable( $desktop );
 		$m = '' !== $mobile && self::usable( $mobile );
 		if ( ! $d && ! $m ) {
