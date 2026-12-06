@@ -16,6 +16,7 @@ namespace AdNetwork\Admin;
 
 use AdNetwork\Ads;
 use AdNetwork\Caps;
+use AdNetwork\Members;
 use AdNetwork\Schedule;
 use AdNetwork\Targeting;
 use AdNetwork\App;
@@ -104,7 +105,8 @@ final class AdEditor {
 		foreach ( $creatives as $creative ) {
 			$problem = $problem || ! Ads::creativeComplete( $id, $creative );
 		}
-		$dead = $link_id && LinkCloaker::enabled() && LinkCloaker::isDead( $link_id );
+		$dead     = $link_id && LinkCloaker::enabled() && LinkCloaker::isDead( $link_id );
+		$reviewer = Members::isReviewer();
 
 		wp_nonce_field( 'adn_save_ad', self::NONCE );
 		( new Tabs( 'adn-ad', __( 'Ad sections', 'ad-network' ) ) )
@@ -119,13 +121,13 @@ final class AdEditor {
 			)
 			->tab(
 				'adn-tab-link',
-				__( 'Link & rating', 'ad-network' ),
-				static function () use ( $id, $link_id, $rating ): void {
-					self::renderLink( $id, $link_id, $rating );
+				$reviewer ? __( 'Link & rating', 'ad-network' ) : __( 'Link', 'ad-network' ),
+				static function () use ( $id, $link_id, $rating, $reviewer ): void {
+					self::renderLink( $id, $link_id, $rating, $reviewer );
 				},
 				/* translators: %d: star rating, 1 to 5. */
-				badge: sprintf( __( '%d★', 'ad-network' ), $rating ),
-				attention: $dead
+				badge: $reviewer ? sprintf( __( '%d★', 'ad-network' ), $rating ) : '',
+				attention: $dead && $reviewer
 			)
 			->tab(
 				'adn-tab-frequency',
@@ -193,9 +195,12 @@ final class AdEditor {
 		<?php
 	}
 
-	/** The Link & rating tab. */
-	private static function renderLink( int $id, int $link_id, int $rating ): void {
-		$cloaker = LinkCloaker::enabled();
+	/**
+	 * The Link & rating tab. Members see only the URL: the rating and cloaked links are the
+	 * site's to choose.
+	 */
+	private static function renderLink( int $id, int $link_id, int $rating, bool $reviewer ): void {
+		$cloaker = $reviewer && LinkCloaker::enabled();
 		$links   = $cloaker ? LinkCloaker::choices() : array();
 		?>
 		<table class="form-table adn-ad-form" role="presentation">
@@ -215,13 +220,14 @@ final class AdEditor {
 							<p class="adn-warning"><?php esc_html_e( 'The affiliate network says this link no longer pays, so the ad is not being shown.', 'ad-network' ); ?></p>
 						<?php endif; ?>
 						<p><label for="adn-url"><?php esc_html_e( 'Or a direct URL', 'ad-network' ); ?></label></p>
-					<?php elseif ( Features::on( Features::LINK_CLOAKER ) ) : ?>
+					<?php elseif ( $reviewer && Features::on( Features::LINK_CLOAKER ) ) : ?>
 						<p class="description"><?php esc_html_e( 'Install Affiliate Link Cloaker to pick from your cloaked, tracked links.', 'ad-network' ); ?></p>
 					<?php endif; ?>
 					<input type="url" class="regular-text" id="adn-url" name="adn[url]" value="<?php echo esc_attr( Ads::meta( $id, 'url' ) ); ?>" placeholder="https://">
 					<p class="description"><?php esc_html_e( 'Used by all the ad\'s sizes: image sizes need it, and HTML sizes put it wherever they have {{url}}.', 'ad-network' ); ?></p>
 				</td>
 			</tr>
+			<?php if ( $reviewer ) : ?>
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Rating', 'ad-network' ); ?></th>
 				<td>
@@ -237,6 +243,7 @@ final class AdEditor {
 					<p class="description"><?php esc_html_e( 'Higher-rated ads are shown more often. Ads are picked at random, and a 5-star ad comes up five times as often as a 1-star ad in the same spot.', 'ad-network' ); ?></p>
 				</td>
 			</tr>
+			<?php endif; ?>
 		</table>
 		<?php
 	}
@@ -720,8 +727,11 @@ final class AdEditor {
 			set_transient( 'adn_stripped_' . get_current_user_id(), 1, MINUTE_IN_SECONDS );
 		}
 
+		// The rating and cloaked link are the site's: members' forms don't have them.
+		$reviewer = Members::isReviewer();
+
 		// Keep a saved cloaked link while the feature is off; its field isn't on the form.
-		if ( LinkCloaker::enabled() ) {
+		if ( $reviewer && LinkCloaker::enabled() ) {
 			$link_id = absint( $in['link_id'] ?? 0 );
 			Ads::setMeta( $post_id, 'link_id', $link_id && get_post_type( $link_id ) === LinkCloaker::postType() ? $link_id : 0 );
 		}
@@ -729,7 +739,11 @@ final class AdEditor {
 		$url = esc_url_raw( trim( (string) ( $in['url'] ?? '' ) ), array( 'http', 'https' ) );
 		Ads::setMeta( $post_id, 'url', $url );
 
-		Ads::setMeta( $post_id, 'rating', Ads::clampRating( (int) ( $in['rating'] ?? Ads::DEFAULT_RATING ) ) );
+		if ( $reviewer ) {
+			Ads::setMeta( $post_id, 'rating', Ads::clampRating( (int) ( $in['rating'] ?? Ads::DEFAULT_RATING ) ) );
+		} elseif ( ! metadata_exists( 'post', $post_id, '_adn_rating' ) ) {
+			Ads::setMeta( $post_id, 'rating', Ads::DEFAULT_RATING );
+		}
 
 		if ( ! empty( $in['targeting_sent'] ) ) {
 			// Saving here replaces targeting that came from another site (and its "missing" flag).

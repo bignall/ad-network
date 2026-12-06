@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.19.0
+Stable tag: 0.20.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,6 +18,7 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Scheduling: run an ad between two dates, on certain days of the week, or during certain hours.
 * Targeting: show an ad only on certain categories, tags, posts, pages or kinds of page, or never on them, and on phones, desktops or both.
 * Turn ads off on any post or page, or keep only the ad spots you placed there.
+* Members: people with the Advertiser role run their own ads from a simplified wp-admin, and every new ad and edit waits for your review.
 * Place an ad spot anywhere with the Ad Spot block, the [adn_slot category="hero"] shortcode (works in Etch), a widget or a template tag.
 * A spot shows ads of any size from its category, or only one size with the space reserved so the page doesn't move.
 * Automatic header, footer, in-content and sidebar placements, with a separate size for phones.
@@ -28,6 +29,12 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.20.0 =
+* Members: a new Advertiser role, plus any roles you tick under Ads → Settings → Members, can run their own ads. They get a simplified wp-admin: only their own ads and uploads, and no star rating or cloaked links.
+* Review queue: a member's new ad waits as Pending until a reviewer approves it or requests changes with a note. The Ads menu shows how many are waiting, and emails go out both ways.
+* Edits to a running ad are made on a copy, so the ad keeps running as it is until the changes are approved.
+* Ads have their own capabilities now. Editors and administrators manage every ad as before; Authors and Contributors no longer manage ads unless their role is ticked under Members.
 
 = 0.19.0 =
 * A new ad editor: five tabs under the ad's name (Sizes, Link & rating, Frequency, Schedule, Targeting), so the page stays short however many sizes an ad has.

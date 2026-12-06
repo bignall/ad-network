@@ -99,7 +99,9 @@ final class Ads {
 				'supports'        => array( 'title' ),
 				'rewrite'         => false,
 				'query_var'       => false,
-				'capability_type' => 'post',
+				// Ads have their own capabilities, given at run time (see Members).
+				'capability_type' => Members::CAP_TYPE,
+				'map_meta_cap'    => true,
 				'taxonomies'      => array( self::TAXONOMY ),
 			)
 		);
@@ -132,6 +134,13 @@ final class Ads {
 				'show_tagcloud'     => false,
 				'rewrite'           => false,
 				'query_var'         => false,
+				// Members choose their ads' categories; only the site makes and changes them.
+				'capabilities'      => array(
+					'manage_terms' => 'manage_categories',
+					'edit_terms'   => 'manage_categories',
+					'delete_terms' => 'manage_categories',
+					'assign_terms' => 'edit_adn_ads',
+				),
 			)
 		);
 	}

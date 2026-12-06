@@ -23,6 +23,8 @@ final class App {
 		load_plugin_textdomain( 'ad-network', false, dirname( $plugin->basename() ) . '/languages' );
 
 		Ads::init();
+		Members::init();
+		Review::init();
 		Settings::init();
 		Rest::init();
 		Sources\Sources::init();

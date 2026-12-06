@@ -13,6 +13,7 @@ namespace AdNetwork\Admin;
 use AdNetwork\Ads;
 use AdNetwork\App;
 use AdNetwork\Features;
+use AdNetwork\Members;
 use AdNetwork\Placements;
 use AdNetwork\Settings;
 use AdNetwork\Serving\Selector;
@@ -47,7 +48,8 @@ final class SettingsPage {
 			->parent( 'edit.php?post_type=' . Ads::POST_TYPE, __( 'Settings', 'ad-network' ) )
 			->tab( 'adn-general', __( 'General', 'ad-network' ), array( self::class, 'generalTab' ) )
 			->tab( 'adn-placements', __( 'Placements', 'ad-network' ), array( self::class, 'placementsTab' ) )
-			->tab( 'adn-sizes', __( 'Sizes', 'ad-network' ), array( self::class, 'sizesTab' ) );
+			->tab( 'adn-sizes', __( 'Sizes', 'ad-network' ), array( self::class, 'sizesTab' ) )
+			->tab( 'adn-members', __( 'Members', 'ad-network' ), array( self::class, 'membersTab' ) );
 
 		if ( Features::on( Features::TRACKING ) ) {
 			$page->tab( 'adn-tracking', __( 'Tracking', 'ad-network' ), array( self::class, 'trackingTab' ) );
@@ -75,6 +77,52 @@ final class SettingsPage {
 	public static function pluginLinks( array $links ): array {
 		array_unshift( $links, '<a href="' . esc_url( self::url() ) . '">' . esc_html__( 'Settings', 'ad-network' ) . '</a>' );
 		return $links;
+	}
+
+	/** Members: who can run their own ads, and where review emails go. */
+	public static function membersTab( Fields $f ): void {
+		$f->html(
+			__( 'Who can advertise', 'ad-network' ),
+			static function () use ( $f ): void {
+				$s      = $f->settings();
+				$chosen = Members::extraRoles();
+				$users  = admin_url( 'users.php?role=' . Members::ROLE );
+				echo '<p>' . wp_kses(
+					sprintf(
+						/* translators: %s: link to the users with the Advertiser role */
+						__( 'Members are people with an account here who run their own ads. Give someone the <strong>Advertiser</strong> role under Users (<a href="%s">see who has it</a>), or let a whole role advertise:', 'ad-network' ),
+						esc_url( $users )
+					),
+					array(
+						'a'      => array( 'href' => true ),
+						'strong' => array(),
+					)
+				) . '</p>';
+				echo '<fieldset><legend class="screen-reader-text">' . esc_html__( 'Roles that can advertise', 'ad-network' ) . '</legend>';
+				foreach ( Members::roleChoices() as $role => $name ) {
+					printf(
+						'<label class="adn-block-label"><input type="checkbox" name="%1$s[]" value="%2$s" %3$s> %4$s</label>',
+						esc_attr( $s->field( 'advertiser_roles' ) ),
+						esc_attr( $role ),
+						checked( in_array( $role, $chosen, true ), true, false ),
+						esc_html( $name )
+					);
+				}
+				echo '</fieldset>';
+				echo '<p class="description">' . esc_html__( 'Members see a simplified Ads menu with only their own ads and images. They can\'t publish: they submit ads for review, and an ad runs once an editor or administrator approves it. Changes to a running ad are reviewed too, and the ad keeps running as it was meanwhile.', 'ad-network' ) . '</p>';
+			}
+		);
+		$f->text(
+			'review_email',
+			__( 'Review emails', 'ad-network' ),
+			sprintf(
+				/* translators: %s: the site's admin email address */
+				__( 'Where to send an email when a member submits an ad or changes. Leave empty for the site\'s address (%s).', 'ad-network' ),
+				(string) get_option( 'admin_email' )
+			),
+			placeholder: (string) get_option( 'admin_email' ),
+			type: 'email'
+		);
 	}
 
 	public static function generalTab( Fields $f ): void {

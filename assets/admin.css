@@ -569,3 +569,19 @@
 	margin: 0;
 	padding: 2px 0;
 }
+
+/* Members */
+.adn-block-label {
+	display: block;
+	margin: 4px 0;
+}
+#adn-review .adn-review__note {
+	padding: 4px 10px;
+	border-left: 4px solid #dba617;
+	background: #fcf9e8;
+}
+#adn-review .adn-review__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
