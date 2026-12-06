@@ -2,6 +2,11 @@
 /**
  * The ad edit screen: its sizes (each an image or HTML), link, star rating, frequency caps, schedule and targeting.
  *
+ * Under the title are five tabs (WP Foundation's Tabs): Sizes, Link & rating, Frequency, Schedule
+ * and Targeting. Each tab's label shows a short state, and a tab with something to fix gets a
+ * mark. The Sizes tab lists every size and version on the left, grouped by size, and edits the
+ * chosen one on the right.
+ *
  * @package AdNetwork
  */
 
@@ -17,6 +22,7 @@ use AdNetwork\App;
 use AdNetwork\Features;
 use AdNetwork\Integrations\LinkCloaker;
 use AdNetwork\Settings;
+use AdNetwork\Vendor\Bignall\WPFoundation\Admin\Tabs;
 use AdNetwork\Sizes;
 use AdNetwork\Stats\Report;
 use AdNetwork\Tracking\Rollup;
@@ -27,6 +33,7 @@ final class AdEditor {
 
 	public static function init(): void {
 		add_action( 'add_meta_boxes_' . Ads::POST_TYPE, array( self::class, 'metaBoxes' ) );
+		add_action( 'edit_form_after_title', array( self::class, 'render' ) );
 		add_action( 'save_post_' . Ads::POST_TYPE, array( self::class, 'save' ), 5, 2 );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'admin_notices', array( self::class, 'notices' ) );
@@ -43,9 +50,10 @@ final class AdEditor {
 			return;
 		}
 		wp_enqueue_media();
+		$tabs   = Tabs::enqueue();
 		$editor = wp_enqueue_code_editor( array( 'type' => 'text/html' ) );
-		wp_enqueue_style( 'adn-admin', App::url( 'assets/admin.css' ), array(), App::version() );
-		wp_enqueue_script( 'adn-admin', App::url( 'assets/admin.js' ), array( 'jquery', 'wp-api-fetch' ), App::version(), true );
+		wp_enqueue_style( 'adn-admin', App::url( 'assets/admin.css' ), array( $tabs ), App::version() );
+		wp_enqueue_script( 'adn-admin', App::url( 'assets/admin.js' ), array( 'jquery', 'wp-api-fetch', $tabs ), App::version(), true );
 		wp_localize_script(
 			'adn-admin',
 			'adnAdmin',
@@ -59,48 +67,137 @@ final class AdEditor {
 					'removeLast'  => __( 'An ad needs at least one size. Choose a different size or image instead.', 'ad-network' ),
 					'remove'      => __( 'Remove', 'ad-network' ),
 					'noResults'   => __( 'Nothing found.', 'ad-network' ),
+					/* translators: %d: version number, e.g. "Version 2". */
+					'version'     => __( 'Version %d', 'ad-network' ),
+					'noSize'      => __( 'No size chosen', 'ad-network' ),
+					'image'       => __( 'Image', 'ad-network' ),
+					'html'        => __( 'HTML', 'ad-network' ),
+					'missing'     => __( 'Needs a size and an image or HTML', 'ad-network' ),
+					'on'          => __( 'on', 'ad-network' ),
+					/* translators: %d: star rating, 1 to 5. */
+					'stars'       => __( '%d★', 'ad-network' ),
 				),
 			)
 		);
 	}
 
 	public static function metaBoxes(): void {
-		add_meta_box( 'adn-ad', __( 'Ad', 'ad-network' ), array( self::class, 'render' ), Ads::POST_TYPE, 'normal', 'high' );
 		if ( Features::on( Features::STATS ) ) {
 			add_meta_box( 'adn-ad-stats', __( 'Performance', 'ad-network' ), array( self::class, 'renderStats' ), Ads::POST_TYPE, 'side' );
 		}
 	}
 
+	/** The tabs, under the title. */
 	public static function render( \WP_Post $post ): void {
+		if ( Ads::POST_TYPE !== $post->post_type ) {
+			return;
+		}
 		$id        = $post->ID;
 		$creatives = Ads::creatives( $id );
+		$caps      = Caps::get( $id );
+		$schedule  = Schedule::get( $id );
+		$targeting = Targeting::get( $id );
 		$link_id   = (int) Ads::meta( $id, 'link_id' );
-		$can_code  = Settings::scriptsAllowed() && current_user_can( 'unfiltered_html' );
-		$cloaker   = LinkCloaker::enabled();
-		$links     = $cloaker ? LinkCloaker::choices() : array();
 		$rating    = Ads::rating( $id );
+		$status    = Schedule::isEmpty( $schedule ) ? '' : Schedule::status( $schedule, time(), wp_timezone() );
+		$problem   = false;
+		foreach ( $creatives as $creative ) {
+			$problem = $problem || ! Ads::creativeComplete( $id, $creative );
+		}
+		$dead = $link_id && LinkCloaker::enabled() && LinkCloaker::isDead( $link_id );
+
+		wp_nonce_field( 'adn_save_ad', self::NONCE );
+		( new Tabs( 'adn-ad', __( 'Ad sections', 'ad-network' ) ) )
+			->tab(
+				'adn-tab-sizes',
+				__( 'Sizes', 'ad-network' ),
+				static function () use ( $id, $creatives ): void {
+					self::renderSizes( $id, $creatives );
+				},
+				badge: $creatives ? (string) count( $creatives ) : '',
+				attention: ! $creatives || $problem
+			)
+			->tab(
+				'adn-tab-link',
+				__( 'Link & rating', 'ad-network' ),
+				static function () use ( $id, $link_id, $rating ): void {
+					self::renderLink( $id, $link_id, $rating );
+				},
+				/* translators: %d: star rating, 1 to 5. */
+				badge: sprintf( __( '%d★', 'ad-network' ), $rating ),
+				attention: $dead
+			)
+			->tab(
+				'adn-tab-frequency',
+				__( 'Frequency', 'ad-network' ),
+				static function () use ( $caps ): void {
+					self::renderCaps( $caps );
+				},
+				badge: $caps ? (string) count( $caps ) : ''
+			)
+			->tab(
+				'adn-tab-schedule',
+				__( 'Schedule', 'ad-network' ),
+				static function () use ( $id ): void {
+					self::renderSchedule( $id );
+				},
+				badge: Schedule::ENDED === $status ? __( 'ended', 'ad-network' ) : ( '' !== $status || ! Schedule::isEmpty( $schedule ) ? __( 'on', 'ad-network' ) : '' ),
+				attention: Schedule::ENDED === $status
+			)
+			->tab(
+				'adn-tab-targeting',
+				__( 'Targeting', 'ad-network' ),
+				static function () use ( $id ): void {
+					self::renderTargeting( $id );
+				},
+				badge: Targeting::isEmpty( $targeting ) && ! $targeting['missing'] ? '' : __( 'on', 'ad-network' ),
+				attention: $targeting['missing']
+			)
+			->warnOnLeave()
+			->render();
+		?>
+		<p class="description adn-ad-note"><?php esc_html_e( 'Publish the ad to put it in rotation. Switch it to Draft to pause it.', 'ad-network' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * The Sizes tab: every size and version listed on the left, grouped by size, and the chosen
+	 * one edited on the right. The list is built by admin.js from the editors; without
+	 * JavaScript, the editors are shown one after another.
+	 *
+	 * @param list<array{id: string, size: string, type: string, image_id: int, alt: string, html: string, third_party: int}> $creatives
+	 */
+	private static function renderSizes( int $id, array $creatives ): void {
+		$can_code = Settings::scriptsAllowed() && current_user_can( 'unfiltered_html' );
 		if ( ! $creatives ) {
 			$creatives = array( array( 'id' => '', 'size' => '', 'type' => Ads::TYPE_IMAGE, 'image_id' => 0, 'alt' => '', 'html' => '', 'third_party' => 0 ) );
 		}
-
-		wp_nonce_field( 'adn_save_ad', self::NONCE );
 		?>
-		<div class="adn-sizes-head">
-			<h3><?php esc_html_e( 'Sizes', 'ad-network' ); ?></h3>
-			<p class="description"><?php esc_html_e( 'Give the ad one or more sizes, each an image or HTML. Add a size more than once for different versions of it (three 250×250 images, say): they take turns. The ad can show in spots of any of its sizes, and in "any size" spots for its categories (in one of its versions, at random). It shows at most once on a page. Turn sizes on or off in Ads → Settings.', 'ad-network' ); ?></p>
+		<p class="description adn-tab-intro"><?php esc_html_e( 'Give the ad one or more sizes, each an image or HTML. Add a size more than once for different versions of it (three 250×250 images, say): they take turns. The ad can show in spots of any of its sizes, and in "any size" spots for its categories (in one of its versions, at random). It shows at most once on a page. Turn sizes on or off in Ads → Settings.', 'ad-network' ); ?></p>
+		<div class="adn-sizes-layout" id="adn-sizes-layout">
+			<div class="adn-sizes-nav">
+				<ul class="adn-sizes-nav__list" id="adn-sizes-nav" aria-label="<?php esc_attr_e( 'Sizes and versions', 'ad-network' ); ?>"></ul>
+				<p><button type="button" class="button" id="adn-size-add"><?php esc_html_e( '+ Add a size', 'ad-network' ); ?></button></p>
+			</div>
+			<div class="adn-sizes" id="adn-sizes" data-next="<?php echo esc_attr( (string) count( $creatives ) ); ?>">
+				<?php
+				foreach ( $creatives as $index => $creative ) {
+					self::renderSize( (string) $index, $creative, $can_code );
+				}
+				?>
+			</div>
 		</div>
-		<div class="adn-sizes" id="adn-sizes" data-next="<?php echo esc_attr( (string) count( $creatives ) ); ?>">
-			<?php
-			foreach ( $creatives as $index => $creative ) {
-				self::renderSize( (string) $index, $creative, $can_code );
-			}
-			?>
-		</div>
-		<p><button type="button" class="button" id="adn-size-add"><?php esc_html_e( '+ Add a size', 'ad-network' ); ?></button></p>
 		<template id="adn-size-template">
-			<?php self::renderSize( '__i__', array( 'size' => '', 'type' => Ads::TYPE_IMAGE, 'image_id' => 0, 'alt' => '', 'html' => '', 'third_party' => 0 ), $can_code ); ?>
+			<?php self::renderSize( '__i__', array( 'id' => '', 'size' => '', 'type' => Ads::TYPE_IMAGE, 'image_id' => 0, 'alt' => '', 'html' => '', 'third_party' => 0 ), $can_code ); ?>
 		</template>
+		<?php
+	}
 
+	/** The Link & rating tab. */
+	private static function renderLink( int $id, int $link_id, int $rating ): void {
+		$cloaker = LinkCloaker::enabled();
+		$links   = $cloaker ? LinkCloaker::choices() : array();
+		?>
 		<table class="form-table adn-ad-form" role="presentation">
 			<tr>
 				<th scope="row"><label for="<?php echo esc_attr( $cloaker ? 'adn-link' : 'adn-url' ); ?>"><?php esc_html_e( 'Link', 'ad-network' ); ?></label></th>
@@ -141,12 +238,17 @@ final class AdEditor {
 				</td>
 			</tr>
 		</table>
+		<?php
+	}
 
-		<?php $caps = Caps::get( $id ); ?>
-		<div class="adn-sizes-head">
-			<h3><?php esc_html_e( 'Frequency caps', 'ad-network' ); ?></h3>
-			<p class="description"><?php esc_html_e( 'How often one visitor may see this ad. A view is half the ad on screen for a second. Count across the whole ad, for each of its sizes, or for each version. With no caps, there\'s no limit. Counts are kept in the visitor\'s browser, so clearing browser data starts them again.', 'ad-network' ); ?></p>
-		</div>
+	/**
+	 * The Frequency tab.
+	 *
+	 * @param list<array{limit: int, period: string, per: string}> $caps
+	 */
+	private static function renderCaps( array $caps ): void {
+		?>
+		<p class="description adn-tab-intro"><?php esc_html_e( 'How often one visitor may see this ad. A view is half the ad on screen for a second. Count across the whole ad, for each of its sizes, or for each version. With no caps, there\'s no limit. Counts are kept in the visitor\'s browser, so clearing browser data starts them again.', 'ad-network' ); ?></p>
 		<div class="adn-caps" id="adn-caps" data-next="<?php echo esc_attr( (string) count( $caps ) ); ?>">
 			<?php
 			foreach ( $caps as $index => $rule ) {
@@ -159,12 +261,6 @@ final class AdEditor {
 		<template id="adn-cap-template">
 			<?php self::renderCap( '__i__', array( 'limit' => 3, 'period' => 'day', 'per' => Caps::PER_AD ) ); ?>
 		</template>
-
-		<?php self::renderSchedule( $id ); ?>
-
-		<?php self::renderTargeting( $id ); ?>
-
-		<p class="description"><?php esc_html_e( 'Publish the ad to put it in rotation. Switch it to Draft to pause it.', 'ad-network' ); ?></p>
 		<?php
 	}
 
@@ -172,10 +268,7 @@ final class AdEditor {
 	private static function renderTargeting( int $id ): void {
 		$targeting = Targeting::get( $id );
 		?>
-		<div class="adn-sizes-head">
-			<h3><?php esc_html_e( 'Targeting', 'ad-network' ); ?></h3>
-			<p class="description"><?php esc_html_e( 'Where the ad shows. Leave it all blank to show it everywhere. "Only show on" shows it just on pages that match something there; "Never show on" leaves out pages that match anything there. A category covers its child categories, and its archive page.', 'ad-network' ); ?></p>
-		</div>
+		<p class="description adn-tab-intro"><?php esc_html_e( 'Where the ad shows. Leave it all blank to show it everywhere. "Only show on" shows it just on pages that match something there; "Never show on" leaves out pages that match anything there. A category covers its child categories, and its archive page.', 'ad-network' ); ?></p>
 		<?php if ( $targeting['missing'] ) : ?>
 			<p class="adn-warning"><?php esc_html_e( 'This ad came from another site, and the categories or tags it\'s meant to show on aren\'t on this site, so it doesn\'t show. Choose where it should show and update the ad.', 'ad-network' ); ?></p>
 		<?php endif; ?>
@@ -323,18 +416,15 @@ final class AdEditor {
 		$hours    = $schedule['from'] !== $schedule['to'];
 		$status   = self::scheduleStatus( $schedule );
 		?>
-		<div class="adn-sizes-head">
-			<h3><?php esc_html_e( 'Schedule', 'ad-network' ); ?></h3>
-			<p class="description">
-				<?php
-				printf(
-					/* translators: %s: time zone name, e.g. "Europe/London" or "UTC+1". */
-					esc_html__( 'When the ad runs. Leave it all blank to run it whenever it\'s published. Times are in the site\'s time zone (%s).', 'ad-network' ),
-					esc_html( wp_timezone_string() )
-				);
-				?>
-			</p>
-		</div>
+		<p class="description adn-tab-intro">
+			<?php
+			printf(
+				/* translators: %s: time zone name, e.g. "Europe/London" or "UTC+1". */
+				esc_html__( 'When the ad runs. Leave it all blank to run it whenever it\'s published. Times are in the site\'s time zone (%s).', 'ad-network' ),
+				esc_html( wp_timezone_string() )
+			);
+			?>
+		</p>
 		<table class="form-table adn-ad-form adn-schedule" role="presentation">
 			<tr>
 				<th scope="row"><label for="adn-schedule-start"><?php esc_html_e( 'Starts', 'ad-network' ); ?></label></th>
@@ -475,6 +565,10 @@ final class AdEditor {
 		$type      = $creative['type'];
 		?>
 		<div class="adn-size-card" data-index="<?php echo esc_attr( $index ); ?>">
+			<div class="adn-size-card__bar">
+				<h3 class="adn-size-card__title"></h3>
+				<button type="button" class="button-link adn-size-version"><?php esc_html_e( '+ Another version of this size', 'ad-network' ); ?></button>
+			</div>
 			<div class="adn-size-card__head">
 				<input type="hidden" name="<?php echo esc_attr( $name ); ?>[id]" value="<?php echo esc_attr( $creative['id'] ); ?>">
 				<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-key"><?php esc_html_e( 'Size', 'ad-network' ); ?></label>

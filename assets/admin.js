@@ -1,10 +1,62 @@
-/* Ad Network: ad edit screen. Each size of the ad is a card: its size, and an image or HTML. */
+/*
+ * Ad Network: ad edit screen. Its sections are WP Foundation tabs (#adn-ad). On the Sizes tab,
+ * each size of the ad is a card (its size, and an image or HTML); this script lists the cards on
+ * the left, grouped by size, and shows the chosen one. It also keeps the tabs' badges up to date.
+ */
 ( function ( $ ) {
 	'use strict';
 
 	var cfg = window.adnAdmin || {};
 	var frame = null;
 	var target = null; // The card choosing an image.
+
+
+	var i18n = cfg.i18n || {};
+
+	// ----- The tabs ------------------------------------------------------------------------------
+
+	function tabs() {
+		return document.getElementById( 'adn-ad' );
+	}
+
+	// Fields added or removed fire no input event: have the tabs look again for unsaved changes.
+	function tabsCheck() {
+		var box = tabs();
+		if ( box ) {
+			box.dispatchEvent( new CustomEvent( 'wpf-tabs:check' ) );
+		}
+	}
+
+	function badge( tab, text, attention ) {
+		var el = document.getElementById( tab + '-tab' );
+		if ( ! el ) {
+			return;
+		}
+		var b = el.querySelector( '.wpf-tabs__badge' );
+		if ( b ) {
+			b.textContent = text;
+		}
+		if ( 'boolean' === typeof attention ) {
+			el.classList.toggle( 'wpf-tabs__tab--attention', attention );
+		}
+	}
+
+	// ----- Sizes: the list on the left -----------------------------------------------------------
+
+	function info( $card ) {
+		var key = $card.find( '.adn-size-key' ).val() || '';
+		var type = $card.find( '.adn-size-type:checked' ).val() || 'image';
+		var image = $card.find( '.adn-image-preview img' ).attr( 'src' ) || '';
+		var hasImage = !! parseInt( $card.find( '.adn-image-id' ).val(), 10 );
+		var html = $.trim( $card.find( 'textarea.adn-html' ).val() || '' );
+		return {
+			key: key,
+			size: ( cfg.sizes || {} )[ key ] || null,
+			type: type,
+			image: 'image' === type && hasImage ? image : '',
+			problem: ! key || ( 'image' === type ? ! hasImage : ! html ),
+		};
+	}
 
 	function codeEditor( $card ) {
 		var $area = $card.find( 'textarea.adn-html' );
@@ -13,6 +65,10 @@
 		}
 		var editor = wp.codeEditor.initialize( $area[ 0 ], cfg.codeEditor );
 		$area.data( 'adnEditor', editor );
+		editor.codemirror.on( 'change', function ( cm ) {
+			cm.save();
+			$area.trigger( 'input' );
+		} );
 		return editor;
 	}
 
@@ -50,17 +106,130 @@
 		if ( ! $list.length ) {
 			return;
 		}
-		$list.children( '.adn-size-card' ).each( function () {
-			setUp( $( this ) );
+		var $layout = $( '#adn-sizes-layout' );
+		var $nav = $( '#adn-sizes-nav' );
+		var current = null;
+
+		function cards() {
+			return $list.children( '.adn-size-card' );
+		}
+
+		function show( $card ) {
+			if ( ! $card || ! $card.length ) {
+				$card = cards().first();
+			}
+			current = $card[ 0 ];
+			cards().removeClass( 'is-current' );
+			$card.addClass( 'is-current' );
+			$nav.find( '.adn-sizes-nav__item' ).each( function () {
+				var on = $( this ).data( 'card' ) === current;
+				$( this ).attr( 'aria-current', on ? 'true' : null );
+			} );
+			var editor = $card.find( 'textarea.adn-html' ).data( 'adnEditor' );
+			if ( editor ) {
+				editor.codemirror.refresh();
+			}
+		}
+
+		// Group the cards by size, in the order each size first appears.
+		function buildNav() {
+			var groups = [];
+			var byKey = {};
+			var problems = 0;
+			cards().each( function () {
+				var $card = $( this );
+				var it = info( $card );
+				if ( ! byKey[ it.key ] ) {
+					byKey[ it.key ] = { key: it.key, size: it.size, items: [] };
+					groups.push( byKey[ it.key ] );
+				}
+				byKey[ it.key ].items.push( { $card: $card, info: it } );
+				problems += it.problem ? 1 : 0;
+			} );
+
+			$nav.empty();
+			groups.forEach( function ( group ) {
+				var $group = $( '<li class="adn-sizes-nav__group">' );
+				var $head = $( '<div class="adn-sizes-nav__size">' ).text( group.size ? group.size.label : i18n.noSize );
+				if ( group.size ) {
+					$head.append( $( '<span class="adn-sizes-nav__dims">' ).text( group.size.width + '×' + group.size.height ) );
+				}
+				var $items = $( '<ul>' );
+				group.items.forEach( function ( item, n ) {
+					var it = item.info;
+					var label = ( i18n.version || 'Version %d' ).replace( '%d', n + 1 );
+					var $thumb = $( '<span class="adn-sizes-nav__thumb" aria-hidden="true">' );
+					if ( it.image ) {
+						$thumb.append( $( '<img alt="">' ).attr( 'src', it.image ) );
+					} else {
+						$thumb.addClass( 'adn-sizes-nav__thumb--' + it.type ).text( 'html' === it.type ? '</>' : '' );
+					}
+					var $button = $( '<button type="button" class="adn-sizes-nav__item">' )
+						.append( $thumb )
+						.append(
+							$( '<span class="adn-sizes-nav__text">' )
+								.append( $( '<span class="adn-sizes-nav__label">' ).text( label ) )
+								.append( $( '<span class="adn-sizes-nav__type">' ).text( 'html' === it.type ? i18n.html : i18n.image ) )
+						)
+						.data( 'card', item.$card[ 0 ] );
+					if ( it.problem ) {
+						$button.addClass( 'adn-sizes-nav__item--problem' ).append(
+							$( '<span class="adn-sizes-nav__problem" role="img">' ).attr( { 'aria-label': i18n.missing, title: i18n.missing } )
+						);
+					}
+					$items.append( $( '<li>' ).append( $button ) );
+					item.$card.find( '.adn-size-card__title' ).text( ( group.size ? group.size.label + ' · ' : '' ) + label );
+				} );
+				$nav.append( $group.append( $head ).append( $items ) );
+			} );
+
+			var count = cards().length;
+			badge( 'adn-tab-sizes', count ? String( count ) : '', problems > 0 || ! count );
+			show( current && $.contains( $list[ 0 ], current ) ? $( current ) : null );
+		}
+
+		$nav.on( 'click', '.adn-sizes-nav__item', function () {
+			show( $( $( this ).data( 'card' ) ) );
 		} );
 
-		$( '#adn-size-add' ).on( 'click', function () {
+		cards().each( function () {
+			setUp( $( this ) );
+		} );
+		$layout.addClass( 'adn-sizes-layout--ready' );
+		buildNav();
+
+		function addCard( key, type ) {
 			var next = parseInt( $list.attr( 'data-next' ), 10 ) || 0;
 			var html = $( '#adn-size-template' ).html().replace( /__i__/g, String( next ) );
 			var $card = $( html );
 			$list.attr( 'data-next', next + 1 ).append( $card );
+			if ( key ) {
+				$card.find( '.adn-size-key' ).val( key );
+			}
+			if ( type ) {
+				$card.find( '.adn-size-type[value="' + type + '"]' ).prop( 'checked', true );
+			}
 			setUp( $card );
-				$card.find( '.adn-size-key' ).trigger( 'focus' );
+			current = $card[ 0 ];
+			buildNav();
+			tabsCheck();
+			return $card;
+		}
+
+		$( '#adn-size-add' ).on( 'click', function () {
+			addCard( '', '' ).find( '.adn-size-key' ).trigger( 'focus' );
+		} );
+
+		$list.on( 'click', '.adn-size-version', function () {
+			var $from = $( this ).closest( '.adn-size-card' );
+			var $card = addCard( $from.find( '.adn-size-key' ).val(), $from.find( '.adn-size-type:checked' ).val() );
+			$card.find( '.adn-size-type:checked' ).trigger( 'focus' );
+		} );
+
+		var htmlTimer = null;
+		$list.on( 'input', 'textarea.adn-html', function () {
+			clearTimeout( htmlTimer );
+			htmlTimer = setTimeout( buildNav, 300 );
 		} );
 
 		// Targeting: find posts and pages to add.
@@ -112,11 +281,30 @@
 					);
 				}
 				$( this ).closest( 'li' ).remove();
+				targetingBadge();
+				tabsCheck();
 			} );
 
 			$chosen.on( 'click', '.adn-target-posts__remove', function () {
 				$( this ).closest( 'li' ).remove();
+				targetingBadge();
+				tabsCheck();
 			} );
+		} );
+
+		// Targeting is "on" once anything is chosen.
+		function targetingBadge() {
+			var $panel = $( '#adn-tab-targeting' );
+			var on = $panel.find( 'input[name="adn[targeting][device]"]:checked' ).val() ||
+				$panel.find( 'input[type="checkbox"][name^="adn[targeting]"]:checked' ).length ||
+				$panel.find( '.adn-target-posts__chosen input' ).length;
+			badge( 'adn-tab-targeting', on ? i18n.on : '' );
+		}
+		$( '#adn-tab-targeting' ).on( 'change', targetingBadge );
+
+		// Rating.
+		$( '#adn-tab-link' ).on( 'change', 'input[name="adn[rating]"]', function () {
+			badge( 'adn-tab-link', ( i18n.stars || '%d★' ).replace( '%d', this.value ) );
 		} );
 
 		// Frequency caps.
@@ -126,10 +314,17 @@
 			var $row = $( $( '#adn-cap-template' ).html().replace( /__i__/g, String( next ) ) );
 			$caps.attr( 'data-next', next + 1 ).append( $row );
 			$row.find( 'input' ).trigger( 'focus' );
+			capsChanged();
 		} );
 		$caps.on( 'click', '.adn-cap-remove', function () {
 			$( this ).closest( '.adn-cap' ).remove();
+			capsChanged();
 		} );
+		function capsChanged() {
+			var count = $caps.children( '.adn-cap' ).length;
+			badge( 'adn-tab-frequency', count ? String( count ) : '' );
+			tabsCheck();
+		}
 
 		$list.on( 'click', '.adn-size-remove', function () {
 			var $card = $( this ).closest( '.adn-size-card' );
@@ -137,16 +332,22 @@
 				window.alert( cfg.i18n.removeLast );
 				return;
 			}
+			var $next = $card.next( '.adn-size-card' ).length ? $card.next( '.adn-size-card' ) : $card.prev( '.adn-size-card' );
 			$card.remove();
-			} );
+			current = $next[ 0 ];
+			buildNav();
+			tabsCheck();
+		} );
 
 		$list.on( 'change', '.adn-size-type', function () {
 			toggleType( $( this ).closest( '.adn-size-card' ) );
+			buildNav();
 		} );
 
 		$list.on( 'change', '.adn-size-key', function () {
 			checkImageSize( $( this ).closest( '.adn-size-card' ) );
-			} );
+			buildNav();
+		} );
 
 		$list.on( 'click', '.adn-image-choose', function ( e ) {
 			e.preventDefault();
@@ -175,11 +376,13 @@
 							var $opt = $key.find( 'option[value="' + key + '"]' );
 							if ( size.width === img.width && size.height === img.height && $opt.length ) {
 								$key.val( key );
-														return false;
+								return false;
 							}
 						} );
 					}
 					checkImageSize( $card );
+					$card.find( '.adn-image-id' ).trigger( 'change' );
+					buildNav();
 				} );
 			}
 			frame.open();
@@ -193,6 +396,8 @@
 			$card.find( '.adn-image-warning' ).attr( { 'data-width': '', 'data-height': '' } );
 			$( this ).prop( 'hidden', true );
 			checkImageSize( $card );
+			$card.find( '.adn-image-id' ).trigger( 'change' );
+			buildNav();
 		} );
 	} );
 }( jQuery ) );

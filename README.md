@@ -25,7 +25,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 3.2 | Scheduling: start and end, days of the week, hours of the day | Done (0.15.0) |
 | 3.3 | Per-post opt-out: all ads, only placed spots, or none | Done (0.16.0) |
 | 3.4 | Sticky bar and popup placements | Done (0.17.0) |
-| 3.5 | Targeting: categories and tags, posts and pages, kinds of page, phones or desktops | **Done (0.18.0)** |
+| 3.5 | Targeting: categories and tags, posts and pages, kinds of page, phones or desktops | Done (0.18.0) |
+| 3.6 | Tabbed ad editor: sizes listed by size and version, state on each tab | **Done (0.19.0)** |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
@@ -36,6 +37,15 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
   or HTML, and one link, star rating and set of categories for all of them. **+ Add a size** in the
   editor adds another, and a size can be added more than once for versions of it (three 250×250
   images, say), which take turns. Publish to run it; switch to Draft to pause it.
+- **The ad editor.** Under the ad's name are five tabs (WP Foundation's `Admin\Tabs`): **Sizes**,
+  **Link & rating**, **Frequency**, **Schedule** and **Targeting**. Each tab's label shows a short
+  state (the number of sizes and versions, the star rating, the number of caps, "on" or "ended"),
+  a red mark flags something to fix (a size missing its image or HTML, a dead cloaked link, an
+  ended schedule, targeting that needs choosing), and a dot marks unsaved changes. Saving comes
+  back to the same tab, and leaving with unsaved changes asks first. The Sizes tab lists every
+  size and version on the left, grouped by size with a thumbnail, and edits the chosen one on the
+  right; **+ Another version of this size** adds a version of the same size. Without JavaScript,
+  every section shows one after another.
 - **Which size shows.** A spot of a size can show any ad that has that size, in one of its versions
   of that size at random. An "any size" spot (category only) shows one of all the ad's versions at
   random. An ad appears at most once on a page, whatever its size. Sizes are stored as a list in
