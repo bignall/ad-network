@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.18.0
+Stable tag: 0.19.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,6 +28,11 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.19.0 =
+* A new ad editor: five tabs under the ad's name (Sizes, Link & rating, Frequency, Schedule, Targeting), so the page stays short however many sizes an ad has.
+* Each tab shows its state at a glance (how many sizes, the star rating, how many caps, whether a schedule or targeting is on), a red mark when something needs fixing, and a dot for unsaved changes. Saving comes back to the tab you were on, and leaving with unsaved changes asks first.
+* The Sizes tab lists every size and version on the left, grouped by size with a thumbnail, and edits the one you pick on the right. "+ Another version of this size" adds a version in one click.
 
 = 0.18.0 =
 * Targeting: under Targeting in the ad editor, choose phones and desktops, desktops only or phones only, and two lists: "Only show on" and "Never show on". Each can have kinds of page (home page, blog page, archives, search results, single posts or pages), categories and tags, and specific posts and pages.
