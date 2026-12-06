@@ -683,3 +683,9 @@
 	font-size: 12px;
 	white-space: nowrap;
 }
+.adn-credits-subhead {
+	margin: 24px 0 4px;
+	padding-top: 16px;
+	border-top: 1px solid #f0f0f1;
+	font-size: 14px;
+}

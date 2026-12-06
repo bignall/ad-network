@@ -26,6 +26,22 @@ final class Ledger {
 	/** A change made by hand on Ads → Credits. */
 	public const ADJUST = 'adjust';
 
+	/** Given to every member at once on Ads → Credits. */
+	public const GIFT = 'gift';
+
+	/** The regular allowance (see Allowance). */
+	public const ALLOWANCE = 'allowance';
+
+	/** Earned (see Earning). */
+	public const EARN_SIGNUP  = 'earn_signup';
+	public const EARN_VISIT   = 'earn_visit';
+	public const EARN_COMMENT = 'earn_comment';
+	public const EARN_POST    = 'earn_post';
+	public const EARN_ADS     = 'earn_ads';
+
+	/** Taken back when what earned it is removed (a comment trashed, say). */
+	public const TAKEN_BACK = 'taken_back';
+
 	/** User meta holding the member's balance. */
 	public const BALANCE_META = '_adn_credits';
 
@@ -46,7 +62,15 @@ final class Ledger {
 	 */
 	public static function kinds(): array {
 		$kinds = array(
-			self::ADJUST => __( 'Changed by hand', 'ad-network' ),
+			self::ADJUST       => __( 'Changed by hand', 'ad-network' ),
+			self::GIFT         => __( 'Gift to every member', 'ad-network' ),
+			self::ALLOWANCE    => __( 'Allowance', 'ad-network' ),
+			self::EARN_SIGNUP  => __( 'Welcome', 'ad-network' ),
+			self::EARN_VISIT   => __( 'Daily visit', 'ad-network' ),
+			self::EARN_COMMENT => __( 'Comment approved', 'ad-network' ),
+			self::EARN_POST    => __( 'Post published', 'ad-network' ),
+			self::EARN_ADS     => __( 'Ads on your posts', 'ad-network' ),
+			self::TAKEN_BACK   => __( 'Taken back', 'ad-network' ),
 		);
 		/**
 		 * Filters the labels of ledger entry kinds.
@@ -201,6 +225,24 @@ final class Ledger {
 			'rows'  => array_values( (array) $rows ),
 			'total' => $total,
 		);
+	}
+
+	/**
+	 * How much a member got from some kinds of entry since a time.
+	 *
+	 * @param int          $user_id User ID.
+	 * @param list<string> $kinds   Kinds.
+	 * @param string       $since   `Y-m-d H:i:s` in UTC.
+	 */
+	public static function sum( int $user_id, array $kinds, string $since ): int {
+		global $wpdb;
+		if ( ! $kinds ) {
+			return 0;
+		}
+		$table = self::table()->tableName();
+		$marks = implode( ',', array_fill( 0, count( $kinds ), '%s' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders -- Table names can't be placeholders; one %s per kind.
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(amount), 0) FROM `$table` WHERE user_id = %d AND kind IN ($marks) AND created_at >= %s", array_merge( array( $user_id ), $kinds, array( $since ) ) ) );
 	}
 
 	/**

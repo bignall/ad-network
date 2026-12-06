@@ -30,12 +30,15 @@ final class CreditsPage {
 
 	private const ACTION = 'adn_credit_adjust';
 
+	private const GIFT = 'adn_credit_gift';
+
 	private const PER_PAGE = 50;
 
 	public static function init(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'admin_post_' . self::ACTION, array( self::class, 'adjust' ) );
+		add_action( 'admin_post_' . self::GIFT, array( self::class, 'gift' ) );
 	}
 
 	/**
@@ -134,6 +137,30 @@ final class CreditsPage {
 		exit;
 	}
 
+	/**
+	 * Give every member the same amount.
+	 *
+	 * @internal Hooked to `admin_post_adn_credit_gift`.
+	 */
+	public static function gift(): void {
+		if ( ! current_user_can( self::MANAGE ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'ad-network' ), 403 );
+		}
+		check_admin_referer( self::GIFT );
+		$amount = absint( $_POST['adn_gift_amount'] ?? 0 );
+		$note   = sanitize_text_field( wp_unslash( (string) ( $_POST['adn_gift_note'] ?? '' ) ) );
+		$given  = 0;
+		if ( $amount > 0 ) {
+			foreach ( Members::userIds() as $member ) {
+				if ( ! is_wp_error( Ledger::record( $member, $amount, Ledger::GIFT, $note ) ) ) {
+					++$given;
+				}
+			}
+		}
+		wp_safe_redirect( self::url( array( 'adn_gift' => $given, 'adn_each' => $amount ) ) );
+		exit;
+	}
+
 	public static function render(): void {
 		$manage = current_user_can( self::MANAGE );
 		if ( ! $manage && ! Members::isMember() ) {
@@ -144,6 +171,8 @@ final class CreditsPage {
 		$user = $manage ? absint( $_GET['user'] ?? 0 ) : get_current_user_id();
 		$done = absint( $_GET['adn_done'] ?? 0 );
 		$fail = ! empty( $_GET['adn_error'] );
+		$gift = isset( $_GET['adn_gift'] ) ? absint( $_GET['adn_gift'] ) : null;
+		$each = absint( $_GET['adn_each'] ?? 0 );
 		// phpcs:enable
 		$typed = array();
 		if ( $fail ) {
@@ -157,6 +186,17 @@ final class CreditsPage {
 
 		if ( $done ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Saved.', 'ad-network' ) . '</p></div>';
+		}
+		if ( null !== $gift ) {
+			$text = $gift
+				? sprintf(
+					/* translators: 1: amount, e.g. "50 credits", 2: number of members */
+					_n( 'Gave %1$s to %2$s member.', 'Gave %1$s to %2$s members.', $gift, 'ad-network' ),
+					Credits::format( $each ),
+					number_format_i18n( $gift )
+				)
+				: __( 'Nothing was given: there are no members, or the amount was empty.', 'ad-network' );
+			printf( '<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>', $gift ? 'success' : 'warning', esc_html( $text ) );
 		}
 		if ( $fail ) {
 			$message = (string) ( $typed['message'] ?? '' );
@@ -249,6 +289,32 @@ final class CreditsPage {
 			);
 			echo '<p><label><input type="checkbox" name="adn_below_zero" value="1" ' . checked( ! empty( $typed['below'] ), true, false ) . '> ' . esc_html__( 'Allow taking the balance below zero', 'ad-network' ) . '</label></p>';
 			submit_button( __( 'Save', 'ad-network' ), 'primary', 'submit', false );
+			echo '</form>';
+
+			$count = count( Members::userIds() );
+			/* translators: %s: what credits are called, e.g. "credits" */
+			echo '<h3 class="adn-credits-subhead">' . esc_html( sprintf( __( 'Give %s to everyone', 'ad-network' ), Credits::name() ) ) . '</h3>';
+			printf( '<form method="post" action="%s" class="adn-credits-form adn-credits-gift">', esc_url( admin_url( 'admin-post.php' ) ) );
+			wp_nonce_field( self::GIFT );
+			printf( '<input type="hidden" name="action" value="%s">', esc_attr( self::GIFT ) );
+			echo '<p><label for="adn-gift-amount">' . esc_html__( 'Each member gets', 'ad-network' ) . '</label><br><input type="number" id="adn-gift-amount" name="adn_gift_amount" min="1" step="1" required class="small-text"> ' . esc_html( Credits::name() ) . '</p>';
+			printf(
+				'<p><label for="adn-gift-note">%1$s</label><br><input type="text" id="adn-gift-note" name="adn_gift_note" maxlength="%2$d" class="regular-text" placeholder="%3$s"></p>',
+				esc_html__( 'Note (members see it)', 'ad-network' ),
+				(int) Ledger::NOTE_LENGTH,
+				esc_attr__( 'e.g. Holiday bonus', 'ad-network' )
+			);
+			submit_button(
+				sprintf(
+					/* translators: %s: number of members */
+					_n( 'Give to %s member', 'Give to %s members', $count, 'ad-network' ),
+					number_format_i18n( $count )
+				),
+				'secondary',
+				'submit-gift',
+				false,
+				$count ? array() : array( 'disabled' => 'disabled' )
+			);
 			echo '</form>';
 		}
 		echo '</div>';

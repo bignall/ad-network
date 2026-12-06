@@ -12,6 +12,7 @@ namespace AdNetwork\Admin;
 
 use AdNetwork\Ads;
 use AdNetwork\App;
+use AdNetwork\Credits;
 use AdNetwork\Features;
 use AdNetwork\Members;
 use AdNetwork\Placements;
@@ -49,7 +50,8 @@ final class SettingsPage {
 			->tab( 'adn-general', __( 'General', 'ad-network' ), array( self::class, 'generalTab' ) )
 			->tab( 'adn-placements', __( 'Placements', 'ad-network' ), array( self::class, 'placementsTab' ) )
 			->tab( 'adn-sizes', __( 'Sizes', 'ad-network' ), array( self::class, 'sizesTab' ) )
-			->tab( 'adn-members', __( 'Members', 'ad-network' ), array( self::class, 'membersTab' ) );
+			->tab( 'adn-members', __( 'Members', 'ad-network' ), array( self::class, 'membersTab' ) )
+			->tab( 'adn-credits', Credits\Credits::title(), array( self::class, 'creditsTab' ) );
 
 		if ( Features::on( Features::TRACKING ) ) {
 			$page->tab( 'adn-tracking', __( 'Tracking', 'ad-network' ), array( self::class, 'trackingTab' ) );
@@ -123,6 +125,12 @@ final class SettingsPage {
 			placeholder: (string) get_option( 'admin_email' ),
 			type: 'email'
 		);
+	}
+
+	/** Credits: what they're called, how members earn them, and the allowance. */
+	public static function creditsTab( Fields $f ): void {
+		$name = Credits\Credits::name();
+		$f->heading( __( 'Name', 'ad-network' ) );
 		$f->text(
 			'credit_name',
 			__( 'Credits are called', 'ad-network' ),
@@ -135,6 +143,66 @@ final class SettingsPage {
 			__( 'The same word for just one, e.g. "point". Leave empty for "credit".', 'ad-network' ),
 			placeholder: __( 'credit', 'ad-network' )
 		);
+
+		$f->heading(
+			__( 'Earning from activity', 'ad-network' ),
+			/* translators: %s: what credits are called, e.g. "credits" */
+			sprintf( __( 'Members earn %s for these. 0 turns one off. Editors and administrators don\'t earn.', 'ad-network' ), $name )
+		);
+		$f->number( 'earn_signup', __( 'Becoming a member', 'ad-network' ), __( 'Once, when someone gets the Advertiser role or a role ticked under Members.', 'ad-network' ), 0, 1000000, 1, '', $name );
+		$f->number( 'earn_visit', __( 'Daily visit', 'ad-network' ), __( 'The first time a member is on the site (or in wp-admin) each day.', 'ad-network' ), 0, 1000000, 1, '', $name );
+		$f->number( 'earn_comment', __( 'Approved comment', 'ad-network' ), __( 'Includes Pulse Question answers. Taken back if the comment is unapproved, marked spam or trashed.', 'ad-network' ), 0, 1000000, 1, '', $name );
+		$f->number( 'earn_post', __( 'Published post', 'ad-network' ), __( 'The first time a member\'s post is published. Taken back if it\'s trashed.', 'ad-network' ), 0, 1000000, 1, '', $name );
+		$f->number(
+			'earn_daily_limit',
+			__( 'Daily limit', 'ad-network' ),
+			/* translators: %s: what credits are called */
+			sprintf( __( 'The most %s one member can earn from visits, comments and posts in a day. 0 for no limit.', 'ad-network' ), $name ),
+			0,
+			1000000,
+			1,
+			'',
+			$name
+		);
+
+		$tracking = Features::on( Features::TRACKING );
+		$f->heading(
+			__( 'Earning from ads on their posts', 'ad-network' ),
+			$tracking
+				? __( 'When ads are seen or clicked on a post a member wrote. Counted every hour. Views by the post\'s author, and of their own ads, don\'t count.', 'ad-network' )
+				: __( 'Needs tracking, which is off on this site: views and clicks aren\'t counted, so nothing is earned from these until tracking is turned on.', 'ad-network' )
+		);
+		$f->number( 'earn_views', __( 'Per 1,000 views', 'ad-network' ), '', 0, 1000000, 1, '', $name );
+		$f->number( 'earn_click', __( 'Per click', 'ad-network' ), '', 0, 1000000, 1, '', $name );
+
+		$f->heading(
+			__( 'Allowance', 'ad-network' ),
+			/* translators: %s: what credits are called */
+			sprintf( __( 'Every member gets %s regularly. 0 for no allowance.', 'ad-network' ), $name )
+		);
+		$f->number( 'allowance_amount', __( 'Amount', 'ad-network' ), '', 0, 1000000, 1, '', $name );
+		$f->select(
+			'allowance_every',
+			__( 'Every', 'ad-network' ),
+			array(
+				'day'   => __( 'Day (at midnight)', 'ad-network' ),
+				'week'  => __( 'Week (on the first day of the week)', 'ad-network' ),
+				'month' => __( 'Month (on the 1st)', 'ad-network' ),
+				'year'  => __( 'Year (on 1 January)', 'ad-network' ),
+				'days'  => __( 'Number of days…', 'ad-network' ),
+			)
+		);
+		$f->number( 'allowance_days', __( 'Number of days', 'ad-network' ), __( 'Used when Every is "Number of days".', 'ad-network' ), 1, 3650, 1, '', __( 'days', 'ad-network' ) );
+		$next = Credits\Allowance::nextAt();
+		if ( null !== $next ) {
+			$f->html(
+				__( 'Next payment', 'ad-network' ),
+				static function () use ( $next ): void {
+					echo '<p>' . esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $next ) ) . '</p>';
+					echo '<p class="description">' . esc_html__( 'Changing the amount or how often starts again from the next period.', 'ad-network' ) . '</p>';
+				}
+			);
+		}
 	}
 
 	public static function generalTab( Fields $f ): void {
