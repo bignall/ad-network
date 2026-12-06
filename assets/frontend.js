@@ -107,17 +107,18 @@
 
 	/** A view: counted for the stats (with a token) and for the ad's caps. */
 	function viewed( slot ) {
-		report( slot.adnToken, 'view' );
+		report( slot.adnToken, 'view', slot.adnEndpoint );
 		if ( slot.adnCap ) {
 			rememberView( slot );
 		}
 	}
 
-	function report( token, event ) {
+	/** Views and clicks go to whoever served the ad: this site, or the exchange. */
+	function report( token, event, endpoint ) {
 		if ( ! token ) {
 			return;
 		}
-		var url = config.endpoint + '/event';
+		var url = ( endpoint || config.endpoint ) + '/event';
 		var data = new URLSearchParams( { t: token, e: event } );
 		if ( navigator.sendBeacon && navigator.sendBeacon( url, data ) ) {
 			return;
@@ -173,7 +174,7 @@
 				return;
 			}
 			if ( event.target.closest && event.target.closest( 'a[href]' ) ) {
-				report( slot.adnToken, 'click' );
+				report( slot.adnToken, 'click', slot.adnEndpoint );
 			}
 		};
 		slot.addEventListener( 'click', onClick );
@@ -337,6 +338,10 @@
 			runScripts( box );
 		}
 		slot.adnToken = ad.token;
+		slot.adnEndpoint = ad.endpoint || '';
+		if ( ad.endpoint ) {
+			slot.setAttribute( 'data-adn-exchange', '' );
+		}
 		slot.adnCap = parseInt( ad.cap, 10 ) || 0;
 		slot.adnSize = ad.size || '';
 		slot.adnVersion = ad.version || '';
@@ -427,14 +432,79 @@
 			return Promise.resolve();
 		}
 
-		// Ads already on the page, so a later request doesn't repeat them.
-		var shown = Array.prototype.map.call( document.querySelectorAll( '.adn-slot[data-adn-ad]' ), function ( slot ) {
-			return parseInt( slot.getAttribute( 'data-adn-ad' ), 10 ) || 0;
-		} ).filter( Boolean );
+		// Ads already on the page, so a later request doesn't repeat them: this site's and the
+		// exchange's are numbered apart.
+		function shownAds( fromExchange ) {
+			return Array.prototype.filter.call( document.querySelectorAll( '.adn-slot[data-adn-ad]' ), function ( slot ) {
+				return slot.hasAttribute( 'data-adn-exchange' ) === fromExchange;
+			} ).map( function ( slot ) {
+				return parseInt( slot.getAttribute( 'data-adn-ad' ), 10 ) || 0;
+			} ).filter( Boolean );
+		}
 
-		return post( '/serve', { page: config.pageId || 0, slots: request, exclude: shown, seen: seenForRequest(), context: config.context || {}, device: mobile ? 'mobile' : 'desktop' }, true )
-			.then( function ( data ) {
-				var ads = ( data && data.ads ) || {};
+		var device = mobile ? 'mobile' : 'desktop';
+		var exchange = config.exchange && config.exchange.endpoint ? config.exchange : null;
+
+		function askHere( list ) {
+			return list.length ? post( '/serve', { page: config.pageId || 0, slots: list, exclude: shownAds( false ), seen: seenForRequest(), context: config.context || {}, device: device }, true ) : Promise.resolve( { ads: {} } );
+		}
+
+		// The exchange answers spots by size only: its categories aren't this site's.
+		function askExchange( list ) {
+			if ( ! exchange || ! list.length ) {
+				return Promise.resolve( { ads: {} } );
+			}
+			return fetch( exchange.endpoint + '/exchange/serve', {
+				method: 'POST',
+				credentials: 'omit',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify( {
+					site: exchange.site,
+					slots: list.map( function ( item ) {
+						return { id: item.id, size: item.size };
+					} ),
+					exclude: shownAds( true ),
+					seen: seenForRequest(),
+					device: device,
+				} ),
+			} ).then( function ( res ) {
+				return res.ok ? res.json() : { ads: {} };
+			} ).catch( function () {
+				return { ads: {} };
+			} );
+		}
+
+		// A share of ad spots asks the exchange first; the rest ask this site. Either way, a spot
+		// left empty asks the other one.
+		var mix = exchange ? Math.max( 0, Math.min( 100, parseInt( exchange.mix, 10 ) || 0 ) ) : 0;
+		var here = [];
+		var there = [];
+		request.forEach( function ( item ) {
+			( ! item.source && mix && Math.random() * 100 < mix ? there : here ).push( item );
+		} );
+
+		function merge( into, data ) {
+			var ads = ( data && data.ads ) || {};
+			Object.keys( ads ).forEach( function ( id ) {
+				into[ id ] = ads[ id ];
+			} );
+			return into;
+		}
+
+		function missing( list, ads ) {
+			return list.filter( function ( item ) {
+				return ! item.source && ! ads[ item.id ];
+			} );
+		}
+
+		return Promise.all( [ askHere( here ), askExchange( there ) ] )
+			.then( function ( answers ) {
+				var ads = merge( merge( {}, answers[ 0 ] ), answers[ 1 ] );
+				return Promise.all( [ askExchange( missing( here, ads ) ), askHere( missing( there, ads ) ) ] ).then( function ( more ) {
+					return merge( merge( ads, more[ 0 ] ), more[ 1 ] );
+				} );
+			} )
+			.then( function ( ads ) {
 				var lists = [];
 				Object.keys( byId ).forEach( function ( id ) {
 					if ( byId[ id ].hasAttribute( 'data-adn-source' ) ) {

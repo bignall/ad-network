@@ -51,7 +51,8 @@ final class SettingsPage {
 			->tab( 'adn-placements', __( 'Placements', 'ad-network' ), array( self::class, 'placementsTab' ) )
 			->tab( 'adn-sizes', __( 'Sizes', 'ad-network' ), array( self::class, 'sizesTab' ) )
 			->tab( 'adn-members', __( 'Members', 'ad-network' ), array( self::class, 'membersTab' ) )
-			->tab( 'adn-credits', Credits\Credits::title(), array( self::class, 'creditsTab' ) );
+			->tab( 'adn-credits', Credits\Credits::title(), array( self::class, 'creditsTab' ) )
+			->tab( 'adn-exchange', __( 'Exchange', 'ad-network' ), array( self::class, 'exchangeTab' ) );
 
 		if ( Features::on( Features::TRACKING ) ) {
 			$page->tab( 'adn-tracking', __( 'Tracking', 'ad-network' ), array( self::class, 'trackingTab' ) );
@@ -223,6 +224,95 @@ final class SettingsPage {
 					echo '<p class="description">' . esc_html__( 'Changing the amount or how often starts again from the next period.', 'ad-network' ) . '</p>';
 				}
 			);
+		}
+	}
+
+	/** Exchange: run one on this site, or show ads from another site's. */
+	public static function exchangeTab( Fields $f ): void {
+		$name = Credits\Credits::name();
+
+		$f->heading(
+			__( 'Run an exchange on this site', 'ad-network' ),
+			__( 'Members add their own websites under Ads → Credits. Those sites show members\' ads that are marked "Also show on partner sites", and earn a share of what the advertisers pay.', 'ad-network' )
+		);
+		$f->checkbox( 'exchange_on', __( 'Exchange', 'ad-network' ), __( 'Run an exchange on this site', 'ad-network' ) );
+		if ( ! Features::on( Features::TRACKING ) ) {
+			$f->html(
+				'',
+				static function (): void {
+					echo '<p class="description adn-warning">' . esc_html__( 'Needs tracking, which is off on this site: this site counts every view and click on partner sites, so no exchange ads are served until tracking is on.', 'ad-network' ) . '</p>';
+				}
+			);
+		}
+		$f->number(
+			'exchange_share',
+			__( 'Partners earn', 'ad-network' ),
+			/* translators: %s: what credits are called */
+			sprintf( __( 'The share of what an advertiser pays that goes to the site that showed the ad, in %s. The rest isn\'t paid to anyone.', 'ad-network' ), $name ),
+			0,
+			100,
+			1,
+			'',
+			'%'
+		);
+		$sites = \AdNetwork\Exchange\Sites::of();
+		if ( $sites ) {
+			$f->html(
+				__( 'Partner sites', 'ad-network' ),
+				static function () use ( $sites ): void {
+					echo '<ul class="adn-exchange-sites">';
+					foreach ( $sites as $site ) {
+						$owner = get_userdata( (int) $site->user_id );
+						printf(
+							'<li><strong>%1$s</strong> (%2$s), %3$s: %4$s</li>',
+							esc_html( (string) $site->name ),
+							esc_html( (string) $site->host ),
+							esc_html( $owner ? $owner->display_name : '#' . (int) $site->user_id ),
+							esc_html( $site->joined_at ? __( 'joined', 'ad-network' ) : __( 'not joined yet', 'ad-network' ) )
+						);
+					}
+					echo '</ul>';
+				}
+			);
+		}
+
+		$f->heading(
+			__( 'Show ads from another site\'s exchange', 'ad-network' ),
+			__( 'If you\'re a member of a site that runs an exchange, add this site under Ads → Credits there to get a key, then enter it here. What this site earns goes to your balance on that site.', 'ad-network' )
+		);
+		$joined = \AdNetwork\Exchange\Partner::joined();
+		if ( $joined ) {
+			$f->html(
+				__( 'Joined', 'ad-network' ),
+				static function () use ( $joined ): void {
+					echo '<p>' . wp_kses(
+						sprintf(
+							/* translators: 1: link to the exchange site, 2: this site's name there */
+							__( 'This site is in the exchange on %1$s as <strong>%2$s</strong>.', 'ad-network' ),
+							'<a href="' . esc_url( (string) $joined['hubUrl'] ) . '">' . esc_html( '' !== (string) $joined['hub'] ? (string) $joined['hub'] : (string) $joined['hubUrl'] ) . '</a>',
+							esc_html( (string) $joined['name'] )
+						),
+						array(
+							'a'      => array( 'href' => true ),
+							'strong' => array(),
+						)
+					) . '</p>';
+				}
+			);
+			$f->number(
+				'exchange_mix',
+				__( 'Exchange ads in', 'ad-network' ),
+				__( 'Exchange ads always fill spots this site has no ad for. Set a share to also give them that share of the other spots. 0 for only empty spots.', 'ad-network' ),
+				0,
+				100,
+				1,
+				'',
+				__( '% of spots', 'ad-network' )
+			);
+			$f->checkbox( 'exchange_leave', __( 'Leave', 'ad-network' ), __( 'Leave the exchange when I save', 'ad-network' ) );
+		} else {
+			$f->text( 'exchange_hub', __( 'Exchange site', 'ad-network' ), __( 'The address of the site that runs the exchange.', 'ad-network' ), 'https://', 'regular-text', 'url' );
+			$f->text( 'exchange_key', __( 'Key', 'ad-network' ), __( 'From Ads → Credits → Your sites on the exchange site. Saving joins.', 'ad-network' ), 'adnx_…', 'regular-text', 'text', true );
 		}
 	}
 

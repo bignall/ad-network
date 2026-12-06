@@ -295,6 +295,7 @@ final class Earning {
 		Allowance::run();
 		self::countAds();
 		Spending::bill();
+		\AdNetwork\Exchange\Hub::pay();
 	}
 
 	/**

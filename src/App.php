@@ -29,6 +29,7 @@ final class App {
 		Credits\Earning::init();
 		Credits\Allowance::init();
 		Credits\Spending::init();
+		Exchange\Hub::init();
 		Settings::init();
 		Rest::init();
 		Sources\Sources::init();
