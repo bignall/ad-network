@@ -63,6 +63,62 @@
 				$card.find( '.adn-size-key' ).trigger( 'focus' );
 		} );
 
+		// Targeting: find posts and pages to add.
+		var searchTimer = null;
+		$( '.adn-target-posts' ).each( function () {
+			var $box = $( this );
+			var $results = $box.find( '.adn-target-posts__results' );
+			var $chosen = $box.find( '.adn-target-posts__chosen' );
+			var name = $box.attr( 'data-name' );
+
+			function has( id ) {
+				return $chosen.find( 'input[value="' + id + '"]' ).length > 0;
+			}
+
+			$box.find( '.adn-target-posts__search' ).on( 'input', function () {
+				var term = $.trim( this.value );
+				clearTimeout( searchTimer );
+				if ( term.length < 2 || ! window.wp || ! wp.apiFetch ) {
+					$results.empty();
+					return;
+				}
+				searchTimer = setTimeout( function () {
+					wp.apiFetch( { path: '/wp/v2/search?type=post&per_page=10&search=' + encodeURIComponent( term ) } ).then( function ( items ) {
+						$results.empty();
+						items = ( items || [] ).filter( function ( item ) {
+							return 'adn_ad' !== item.subtype && ! has( item.id );
+						} );
+						if ( ! items.length ) {
+							$results.append( $( '<li class="description">' ).text( cfg.i18n.noResults ) );
+						}
+						items.forEach( function ( item ) {
+							var label = $( '<div>' ).html( item.title || ( '#' + item.id ) ).text() + ' (' + item.subtype + ')';
+							$results.append( $( '<li>' ).append( $( '<button type="button" class="button-link">' ).text( label ).attr( 'data-id', item.id ).attr( 'data-title', label ) ) );
+						} );
+					} ).catch( function () {
+						$results.empty();
+					} );
+				}, 250 );
+			} );
+
+			$results.on( 'click', 'button', function () {
+				var id = $( this ).attr( 'data-id' );
+				if ( ! has( id ) ) {
+					$chosen.append(
+						$( '<li>' )
+							.append( $( '<input type="hidden">' ).attr( 'name', name ).val( id ) )
+							.append( document.createTextNode( $( this ).attr( 'data-title' ) + ' ' ) )
+							.append( $( '<button type="button" class="button-link button-link-delete adn-target-posts__remove">' ).text( cfg.i18n.remove ) )
+					);
+				}
+				$( this ).closest( 'li' ).remove();
+			} );
+
+			$chosen.on( 'click', '.adn-target-posts__remove', function () {
+				$( this ).closest( 'li' ).remove();
+			} );
+		} );
+
 		// Frequency caps.
 		var $caps = $( '#adn-caps' );
 		$( '#adn-cap-add' ).on( 'click', function () {

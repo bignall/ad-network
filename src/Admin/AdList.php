@@ -11,6 +11,7 @@ namespace AdNetwork\Admin;
 
 use AdNetwork\Ads;
 use AdNetwork\Schedule;
+use AdNetwork\Targeting;
 use AdNetwork\App;
 use AdNetwork\Features;
 use AdNetwork\Integrations\LinkCloaker;
@@ -139,6 +140,12 @@ final class AdList {
 				$states['adn_schedule'] = __( 'Ended', 'ad-network' );
 			} elseif ( ! Schedule::isEmpty( $schedule ) ) {
 				$states['adn_schedule'] = __( 'Scheduled', 'ad-network' );
+			}
+			$targeting = Targeting::get( $post->ID );
+			if ( $targeting['missing'] ) {
+				$states['adn_targeting'] = __( 'Targeting needs choosing', 'ad-network' );
+			} elseif ( ! Targeting::isEmpty( $targeting ) ) {
+				$states['adn_targeting'] = __( 'Targeted', 'ad-network' );
 			}
 		}
 		return $states;

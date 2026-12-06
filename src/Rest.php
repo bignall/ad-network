@@ -4,7 +4,8 @@
  *
  *   GET  /wp-json/adn/v1/feed    This site's ads, for sites with a sharing key (header X-ADN-Key).
  *   POST /wp-json/adn/v1/serve   {"page":12,"slots":[{"id":"s1","placement":"header","category":"hero","size":"leaderboard"}],
- *                                "seen":{"23":[[3600,"leaderboard","c0"]]}}   (views of capped ads: age in seconds, size, version; see Caps)
+ *                                "seen":{"23":[[3600,"leaderboard","c0"]]},   (views of capped ads: age in seconds, size, version; see Caps)
+ *                                "context":{"kinds":["type:post"],"terms":[12,3],"post":42},"device":"mobile"}   (the page, for targeting)
  *   POST /wp-json/adn/v1/event   t={token}&e=view|click   (only with the tracking feature)
  *
  * Both are public: pages are cached for logged-out visitors, so there's no nonce to check. Event
@@ -56,6 +57,16 @@ final class Rest {
 						'type'    => 'integer',
 						'default' => 0,
 						'minimum' => 0,
+					),
+					'context' => array(
+						// The page being viewed, for targeting (see Targeting::context()).
+						'type'    => 'object',
+						'default' => array(),
+					),
+					'device'  => array(
+						'type'    => 'string',
+						'default' => '',
+						'enum'    => array( '', Targeting::DEVICE_DESKTOP, Targeting::DEVICE_MOBILE ),
 					),
 					'seen'    => array(
 						// The visitor's views of capped ads, from their browser (see Caps).
@@ -136,7 +147,7 @@ final class Rest {
 		$track    = self::tracking();
 		// A page set to "No ads" in its Ads box gets none, even in lists picked again in the browser.
 		$no_ads   = $page > 0 && ! PostAds::allowsAny( PostAds::get( $page ) );
-		$ads      = self::running( Ads::servable(), time(), wp_timezone() );
+		$ads      = self::targeted( self::running( Ads::servable(), time(), wp_timezone() ), Targeting::cleanContext( $request['context'] ), (string) $request['device'] );
 		$selector = new Selector( self::underCaps( $ads, Caps::views( $request['seen'] ) ) );
 		$used     = array_fill_keys( array_filter( array_map( 'absint', (array) $request['exclude'] ) ), true );
 		$out      = array();
@@ -207,6 +218,22 @@ final class Rest {
 		$response = new WP_REST_Response( array( 'ads' => (object) $out ) );
 		$response->header( 'Cache-Control', 'no-store, max-age=0' );
 		return $response;
+	}
+
+	/**
+	 * Servable ads whose targeting allows the page and device.
+	 *
+	 * @param list<array<string, mixed>>                              $ads     Servable ads.
+	 * @param array{kinds: list<string>, terms: list<int>, post: int} $context The page.
+	 * @return list<array<string, mixed>>
+	 */
+	public static function targeted( array $ads, array $context, string $device ): array {
+		return array_values(
+			array_filter(
+				$ads,
+				static fn ( array $ad ): bool => empty( $ad['targeting'] ) || Targeting::matches( Targeting::clean( $ad['targeting'] ), $context, $device )
+			)
+		);
 	}
 
 	/**

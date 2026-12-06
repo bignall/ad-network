@@ -374,3 +374,42 @@
 .adn-float-option select {
 	margin-left: 4px;
 }
+
+/* Targeting */
+.adn-target__part {
+	margin: 0 0 6px;
+}
+
+.adn-target__part summary {
+	cursor: pointer;
+	font-weight: 600;
+	padding: 2px 0;
+}
+
+.adn-target__box {
+	padding: 6px 0 6px 18px;
+}
+
+.adn-target__box > label {
+	display: block;
+	margin: 0 0 4px;
+}
+
+.adn-target__box--scroll {
+	max-height: 220px;
+	overflow: auto;
+	border: 1px solid #dcdcde;
+	padding: 8px 12px;
+	background: #fff;
+	max-width: 420px;
+}
+
+.adn-target-posts__chosen,
+.adn-target-posts__results {
+	margin: 0 0 8px;
+}
+
+.adn-target-posts__results li {
+	margin: 0;
+	padding: 2px 0;
+}

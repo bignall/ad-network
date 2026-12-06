@@ -11,6 +11,8 @@
  *       "uid": "example.com:42", "title": "...", "url": "https://...", "rating": 4,
  *       "caps": [ { "limit": 3, "period": "day", "per": "ad" } ],
  *       "schedule": { "start": 1767225600, "end": 0, "days": [ 1, 2, 3, 4, 5 ], "from": 540, "to": 1020 },
+ *       "targeting": { "include": { "kinds": [ "type:post" ], "terms": [ { "taxonomy": "category", "slug": "food" } ] },
+ *                      "exclude": { "kinds": [], "terms": [] }, "device": "", "missing": false },
  *       "categories": [ "hero" ], "modified": "2026-12-01T09:00:00+00:00",
  *       "sizes": [ {
  *         "id": "3f9c1a2b",
@@ -37,6 +39,7 @@ namespace AdNetwork\Sharing;
 use AdNetwork\Ads;
 use AdNetwork\Caps;
 use AdNetwork\Schedule;
+use AdNetwork\Targeting;
 use AdNetwork\Sizes;
 
 final class Feed {
@@ -147,6 +150,7 @@ final class Feed {
 				'rating'     => Ads::rating( $id ),
 				'caps'       => Caps::get( $id ),
 				'schedule'   => Schedule::get( $id ),
+				'targeting'  => Targeting::export( Targeting::get( $id ) ),
 				'categories' => Ads::categories( $id ),
 				'modified'   => $post ? (string) get_post_modified_time( 'c', true, $post ) : '',
 				'sizes'      => $sizes,

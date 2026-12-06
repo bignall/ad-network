@@ -14,6 +14,7 @@ use AdNetwork\Placements;
 use AdNetwork\PostAds;
 use AdNetwork\Rest;
 use AdNetwork\Settings;
+use AdNetwork\Targeting;
 
 final class Frontend {
 
@@ -164,6 +165,7 @@ final class Frontend {
 			'endpoint'   => esc_url_raw( rest_url( Rest::NAMESPACE ) ),
 			'breakpoint' => Placements::MOBILE_BREAKPOINT,
 			'pageId'     => is_singular() ? get_queried_object_id() : 0,
+			'context'    => Targeting::context(), // For ads' targeting.
 		);
 		// Logged-in pages are rarely cached, so the nonce is fresh; it lets the REST API know who's
 		// looking (so admins can be left out of the stats). Cached pages never include one.
