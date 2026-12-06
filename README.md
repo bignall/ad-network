@@ -29,8 +29,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 3.6 | Tabbed ad editor: sizes listed by size and version, state on each tab | Done (0.19.0) |
 | 4.1 | Member accounts (Advertiser role) and a review queue for new ads and edits | Done (0.20.0) |
 | 4.2 | Credit ledger: balances, history, giving and taking by hand | Done (0.21.0) |
-| 4.3 | Earning credits: activity, ads on members' posts, an allowance, gifts to everyone | **Done (0.22.0)** |
-| 4.4 | Spending credits on ads, per view and per click | Planned |
+| 4.3 | Earning credits: activity, ads on members' posts, an allowance, gifts to everyone | Done (0.22.0) |
+| 4.4 | Spending credits on ads: prices per view and click, budgets, pausing, emails | **Done (0.23.0)** |
 | 4.5 | Other websites as members: a cross-site exchange | Planned |
 | 5 | Buying credits and placements | Planned |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
@@ -160,7 +160,7 @@ Members are people with an account on this site who run their own ads.
 
 ### Credits
 
-Members hold credits (0.21.0) and earn them (0.22.0). Spending them comes in a later release.
+Members hold credits (0.21.0), earn them (0.22.0) and spend them on their ads (0.23.0).
 
 - **The ledger.** Every change is a row in its own table (`{prefix}adn_ledger`): who, how much,
   the balance after it, what kind of change, a note, who made it and when. Rows are never edited
@@ -194,6 +194,23 @@ Members hold credits (0.21.0) and earn them (0.22.0). Spending them comes in a l
   payment is at the start of the next period after the allowance is set or changed; a missed one
   is paid once. The settings show the next payment.
 - **Give to everyone.** On **Ads → Credits**, give every member the same amount with one note.
+- **Spending.** Members' ads pay a site-wide price per 1,000 views and per click (**Ads → Settings →
+  Credits**). Ads by editors and administrators are free; with both prices at 0 members' ads are
+  free too.
+  - **Counting:** each view or click adds its price, in thousandths of a credit, to what the ad and
+    the member owe (single SQL updates, so busy pages lose none).
+  - **Billing:** every hour, each ad's whole credits owed become one ledger entry ("“Spring sale”:
+    1,240 views, 3 clicks"), fractions carried over. A charge never takes a balance below zero;
+    what can't be paid is let go.
+  - **Pausing:** an ad isn't served while its member has nothing left (balance less what's owed),
+    while it has spent its daily budget (until midnight) or its total budget, or, with prices set,
+    while tracking is off ("Waiting for tracking"). It's checked every time ads are picked, so
+    pausing and starting again are immediate. The Ads list shows why an ad is paused.
+  - **Budgets:** members set a daily and a total budget per ad under **Ads → Credits → Ads and
+    budgets** (administrators can for any member). Budgets aren't reviewed and apply at once.
+  - **Emails:** once when a member's balance falls below the warning level, and once when their
+    ads pause for lack of credits; each can come again after the balance goes back up.
+  - **Sharing:** members' ads are left out of the ads feed shared with other sites.
 - **For developers.** Add an entry from your own code:
 
   ```php

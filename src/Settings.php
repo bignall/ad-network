@@ -63,6 +63,9 @@ final class Settings {
 			'allowance_amount'  => 0,
 			'allowance_every'   => 'month',
 			'allowance_days'    => 30,
+			'price_views'       => 0,
+			'price_click'       => 0,
+			'low_balance'       => 0,
 		);
 	}
 
@@ -163,7 +166,7 @@ final class Settings {
 		$out['review_email']     = (string) sanitize_email( (string) ( $input['review_email'] ?? '' ) );
 		$out['credit_name']      = Credits\Credits::cleanName( $input['credit_name'] ?? '' );
 		$out['credit_name_one']  = Credits\Credits::cleanName( $input['credit_name_one'] ?? '' );
-		foreach ( array( 'earn_signup', 'earn_visit', 'earn_comment', 'earn_post', 'earn_daily_limit', 'earn_views', 'earn_click', 'allowance_amount' ) as $key ) {
+		foreach ( array( 'earn_signup', 'earn_visit', 'earn_comment', 'earn_post', 'earn_daily_limit', 'earn_views', 'earn_click', 'allowance_amount', 'price_views', 'price_click', 'low_balance' ) as $key ) {
 			$out[ $key ] = max( 0, min( 1000000, (int) ( $input[ $key ] ?? 0 ) ) );
 		}
 		$every                  = sanitize_key( (string) ( $input['allowance_every'] ?? '' ) );

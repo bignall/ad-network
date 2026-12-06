@@ -75,6 +75,8 @@ final class Feed {
 				),
 			)
 		);
+		// Not members' ads: they pay to run here, and showing them elsewhere is for the exchange.
+		$ids = array_values( array_filter( $ids, static fn ( $id ): bool => ! \AdNetwork\Credits\Spending::byMember( (int) $id ) ) );
 		update_meta_cache( 'post', $ids );
 		update_object_term_cache( $ids, Ads::POST_TYPE );
 
