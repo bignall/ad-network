@@ -56,6 +56,15 @@ final class Bootstrap {
 			->postTypes( Ads::POST_TYPE )
 			->taxonomies( Ads::TAXONOMY )
 			->task( new Tasks\CleanupTask() )
+			// 0.20.0: members who run their own ads (see Members).
+			->role(
+				Members::ROLE,
+				'Advertiser', // Role names are translated where they're shown (translate_user_role()).
+				array(
+					'read'         => true,
+					'upload_files' => true,
+				)
+			)
 			// 0.13.0: ads can have several sizes; existing ads become one-size ads.
 			->migration( '0.13.0', static fn () => Ads::convertSingleSize() )
 			// Connected sites' ads are synced every 15 minutes (nothing to do without connections).

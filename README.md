@@ -26,8 +26,12 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 3.3 | Per-post opt-out: all ads, only placed spots, or none | Done (0.16.0) |
 | 3.4 | Sticky bar and popup placements | Done (0.17.0) |
 | 3.5 | Targeting: categories and tags, posts and pages, kinds of page, phones or desktops | Done (0.18.0) |
-| 3.6 | Tabbed ad editor: sizes listed by size and version, state on each tab | **Done (0.19.0)** |
-| 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
+| 3.6 | Tabbed ad editor: sizes listed by size and version, state on each tab | Done (0.19.0) |
+| 4.1 | Member accounts (Advertiser role) and a review queue for new ads and edits | **Done (0.20.0)** |
+| 4.2 | Credit ledger | Planned |
+| 4.3 | Earning credits: activity on the site, showing ads, given by the admin | Planned |
+| 4.4 | Spending credits on ads, per view and per click | Planned |
+| 4.5 | Other websites as members: a cross-site exchange | Planned |
 | 5 | Buying credits and placements | Planned |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
 
@@ -106,7 +110,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
   - **Unknown category** (misspelled, or deleted since): the spot shows any ad (of its size, if
     it has one). Turn this off in **Ads → Settings → General** to leave such spots empty.
 - **Settings.** **Ads → Settings** is a tabbed page (WP Foundation's settings page): General,
-  Placements, Sizes and Placing ads, plus Tracking and To-do list when those features are on.
+  Placements, Sizes, Placing ads and Members, plus Tracking and To-do list when those features
+  are on.
 - **Placements.** Header (after `<body>`), footer, in-content (after paragraph *N*) and sidebar
   are built in. Each has a category (or all ads), a desktop size and a phone size ("Any size"
   needs a category), set in **Ads → Settings → Placements**.
@@ -128,6 +133,30 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
   request per page and the same ad never appears twice on a page.
 - **Third-party code.** Scripts and iframes (e.g. AdSense) are stripped unless the admin allows
   them *and* the person saving the ad has `unfiltered_html`.
+
+## Members and review
+
+Members are people with an account on this site who run their own ads.
+
+- **Who's a member.** Anyone with the **Advertiser** role (added by the plugin), plus any roles
+  ticked under **Ads → Settings → Members**. Editors and administrators are **reviewers**: they see
+  and edit every ad, as before. Authors and Contributors no longer manage ads unless their role is
+  ticked.
+- **A simplified wp-admin.** Advertisers see only Dashboard, Media, Ads and Profile. The Ads list
+  shows only their own ads, the Media Library only their own uploads. The ad editor leaves out the
+  star rating and cloaked links (the site decides those); the Link tab takes a plain address.
+- **New ads.** A member's button reads **Submit for Review**: the ad waits as Pending. The Ads menu
+  shows how many are waiting, and reviewers get an email (to the address under **Ads → Settings →
+  Members**, or the site's admin email).
+- **Reviewing.** On a pending ad, the **Review** box has a note, **Approve** (it runs) and **Request
+  changes** (it goes back to the member as a draft, with the note, and they get an email).
+  Resubmitting clears the note.
+- **Edits to a running ad.** A member can't change a running ad directly. Opening it (or **Make
+  changes** in the list) gives them a copy to edit; the running ad keeps running as it is. When a
+  reviewer clicks **Approve changes** on the copy, its content moves to the running ad and the copy
+  goes away. The running ad's screen links to the copy while it waits.
+- **Capabilities.** Ads have their own capabilities (`edit_adn_ads`, `publish_adn_ads`, ...),
+  given at run time from what a user's roles already allow, so nothing is written to roles.
 
 ## Placing ads
 

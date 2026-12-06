@@ -49,6 +49,8 @@ final class Settings {
 			'retention_days'    => 90,
 			'todo_tasks'        => 1,
 			'remove_data'       => 0,
+			'advertiser_roles'  => array(),
+			'review_email'      => '',
 		);
 	}
 
@@ -143,6 +145,10 @@ final class Settings {
 				unset( $out['sources'][ $key ] );
 			}
 		}
+
+		$roles                   = array_keys( Members::roleChoices() );
+		$out['advertiser_roles'] = array_values( array_intersect( array_map( 'strval', (array) ( $input['advertiser_roles'] ?? array() ) ), $roles ) );
+		$out['review_email']     = (string) sanitize_email( (string) ( $input['review_email'] ?? '' ) );
 
 		$out['content_types'] = array_values( array_filter( array_map( 'sanitize_key', (array) ( $input['content_types'] ?? array() ) ), 'post_type_exists' ) );
 		$out['label']         = sanitize_text_field( (string) ( $input['label'] ?? '' ) );
