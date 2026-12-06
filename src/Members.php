@@ -142,6 +142,21 @@ final class Members {
 	}
 
 	/**
+	 * Every member's user ID (reviewers aren't members).
+	 *
+	 * @return list<int>
+	 */
+	public static function userIds(): array {
+		$ids = get_users(
+			array(
+				'role__in' => array_merge( array( self::ROLE ), self::extraRoles() ),
+				'fields'   => 'ID',
+			)
+		);
+		return array_values( array_filter( array_map( 'intval', $ids ), static fn ( int $id ): bool => ! self::isReviewer( $id ) ) );
+	}
+
+	/**
 	 * Members' Ads list shows only their own ads.
 	 *
 	 * @internal Hooked to `pre_get_posts`.

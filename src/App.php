@@ -26,6 +26,8 @@ final class App {
 		Members::init();
 		Review::init();
 		Credits\Credits::init();
+		Credits\Earning::init();
+		Credits\Allowance::init();
 		Settings::init();
 		Rest::init();
 		Sources\Sources::init();

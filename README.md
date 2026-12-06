@@ -28,8 +28,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 3.5 | Targeting: categories and tags, posts and pages, kinds of page, phones or desktops | Done (0.18.0) |
 | 3.6 | Tabbed ad editor: sizes listed by size and version, state on each tab | Done (0.19.0) |
 | 4.1 | Member accounts (Advertiser role) and a review queue for new ads and edits | Done (0.20.0) |
-| 4.2 | Credit ledger: balances, history, giving and taking by hand | **Done (0.21.0)** |
-| 4.3 | Earning credits: activity on the site, showing ads, given by the admin | Planned |
+| 4.2 | Credit ledger: balances, history, giving and taking by hand | Done (0.21.0) |
+| 4.3 | Earning credits: activity, ads on members' posts, an allowance, gifts to everyone | **Done (0.22.0)** |
 | 4.4 | Spending credits on ads, per view and per click | Planned |
 | 4.5 | Other websites as members: a cross-site exchange | Planned |
 | 5 | Buying credits and placements | Planned |
@@ -160,8 +160,7 @@ Members are people with an account on this site who run their own ads.
 
 ### Credits
 
-Members hold credits (0.21.0). Earning and spending them come in later releases; for now an
-administrator gives and takes them by hand.
+Members hold credits (0.21.0) and earn them (0.22.0). Spending them comes in a later release.
 
 - **The ledger.** Every change is a row in its own table (`{prefix}adn_ledger`): who, how much,
   the balance after it, what kind of change, a note, who made it and when. Rows are never edited
@@ -170,12 +169,31 @@ administrator gives and takes them by hand.
 - **Never below zero.** Taking more than a member has is refused. On **Ads → Credits** an
   administrator can tick **Allow taking the balance below zero** to do it anyway; a negative
   balance can then only go up. Credits don't expire.
-- **Ads → Credits** (administrators): give or take credits with a note the member sees, every
-  member's balance with a total, and the full history or one member's.
+- **Ads → Credits** (administrators): give or take credits with a note the member sees, give
+  every member the same amount, every member's balance with a total, and the full history or one
+  member's. Automatic entries show "Automatic" as who made them.
 - **What members see.** Their balance in the admin bar (on the site too), a **Your credits** box
   at the top of their Dashboard, and **Ads → Credits** with their balance and history.
-- **The name.** "Credits" unless renamed under **Ads → Settings → Members** ("points", "coins"...),
+- **The name.** "Credits" unless renamed under **Ads → Settings → Credits** ("points", "coins"...),
   with a word for one of them. Every screen uses the name.
+- **Earning from activity** (amounts under **Ads → Settings → Credits**; 0 turns one off). Only
+  members earn; editors and administrators don't.
+  - **Becoming a member:** once, when someone gets the Advertiser role or a ticked role.
+  - **Daily visit:** the first time a member is on the site or in wp-admin each day (site time).
+  - **Approved comment:** Pulse Question answers included. Taken back if the comment is
+    unapproved, marked spam, trashed or deleted.
+  - **Published post:** the first time a member's post is published. Taken back if it's trashed.
+  - **Daily limit:** the most visits, comments and posts together can earn one member in a day.
+  - Taking back never takes a balance below zero.
+- **Earning from ads on their posts** (needs tracking). An amount per 1,000 views and per click of
+  ads on posts a member wrote, added up every hour (`adn_credits_hourly`) into one entry per
+  member, with fractions of a credit carried over. Views by the post's author, and of the author's
+  own ads, don't count. Counting starts when the setting is first used, not from old views.
+- **Allowance.** Every member gets an amount every day, week, month, year or number of days, at
+  the start of each period (midnight; the first day of the week; the 1st; 1 January). The first
+  payment is at the start of the next period after the allowance is set or changed; a missed one
+  is paid once. The settings show the next payment.
+- **Give to everyone.** On **Ads → Credits**, give every member the same amount with one note.
 - **For developers.** Add an entry from your own code:
 
   ```php
