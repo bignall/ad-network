@@ -19,6 +19,7 @@ use AdNetwork\Ads;
 use AdNetwork\App;
 use AdNetwork\Credits\Credits;
 use AdNetwork\Credits\Ledger;
+use AdNetwork\Credits\Spending;
 use AdNetwork\Members;
 
 final class CreditsPage {
@@ -32,6 +33,8 @@ final class CreditsPage {
 
 	private const GIFT = 'adn_credit_gift';
 
+	private const BUDGETS = 'adn_ad_budgets';
+
 	private const PER_PAGE = 50;
 
 	public static function init(): void {
@@ -39,6 +42,7 @@ final class CreditsPage {
 		add_action( 'admin_enqueue_scripts', array( self::class, 'assets' ) );
 		add_action( 'admin_post_' . self::ACTION, array( self::class, 'adjust' ) );
 		add_action( 'admin_post_' . self::GIFT, array( self::class, 'gift' ) );
+		add_action( 'admin_post_' . self::BUDGETS, array( self::class, 'budgets' ) );
 	}
 
 	/**
@@ -161,6 +165,112 @@ final class CreditsPage {
 		exit;
 	}
 
+	/**
+	 * Save ads' budgets. Members set their own; administrators anyone's.
+	 *
+	 * @internal Hooked to `admin_post_adn_ad_budgets`.
+	 */
+	public static function budgets(): void {
+		check_admin_referer( self::BUDGETS );
+		$manage = current_user_can( self::MANAGE );
+		$me     = get_current_user_id();
+		$owner  = 0;
+		$in     = isset( $_POST['adn_budget'] ) && is_array( $_POST['adn_budget'] ) ? wp_unslash( $_POST['adn_budget'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each value is cast below.
+		foreach ( $in as $ad_id => $budget ) {
+			$ad_id = absint( $ad_id );
+			$ad    = get_post( $ad_id );
+			if ( ! $ad || Ads::POST_TYPE !== $ad->post_type || ( ! $manage && (int) $ad->post_author !== $me ) ) {
+				continue;
+			}
+			$owner = (int) $ad->post_author;
+			Spending::setBudgets( $ad_id, absint( $budget['day'] ?? 0 ), absint( $budget['total'] ?? 0 ) );
+		}
+		$args = array( 'adn_budgets' => 1 );
+		if ( $manage && $owner ) {
+			$args['user'] = $owner;
+		}
+		wp_safe_redirect( self::url( $args ) . '#adn-budgets' );
+		exit;
+	}
+
+	/**
+	 * A member's ads with what they spent and their budgets, to change.
+	 *
+	 * @param int $user Member.
+	 */
+	private static function renderBudgets( int $user ): void {
+		$ads = Spending::adsOf( $user );
+		if ( ! $ads ) {
+			return;
+		}
+		$prices = Spending::prices();
+		$name   = Credits::name();
+		echo '<h2 id="adn-budgets">' . esc_html__( 'Ads and budgets', 'ad-network' ) . '</h2>';
+		if ( $prices['views'] || $prices['click'] ) {
+			echo '<p class="description">' . esc_html(
+				sprintf(
+					/* translators: 1: price per 1,000 views, e.g. "5 credits", 2: price per click */
+					__( 'Ads cost %1$s per 1,000 views and %2$s per click. A budget stops an ad once it has spent that much: the daily one until midnight, the total one until you raise it. Leave a budget empty for none.', 'ad-network' ),
+					Credits::format( $prices['views'] ),
+					Credits::format( $prices['click'] )
+				)
+			) . '</p>';
+		} else {
+			echo '<p class="description">' . esc_html__( 'Ads are free to run at the moment. Budgets apply once there are prices.', 'ad-network' ) . '</p>';
+		}
+		printf( '<form method="post" action="%s">', esc_url( admin_url( 'admin-post.php' ) ) );
+		wp_nonce_field( self::BUDGETS );
+		printf( '<input type="hidden" name="action" value="%s">', esc_attr( self::BUDGETS ) );
+		echo '<table class="widefat striped adn-credits-ledger adn-credits-budgets"><thead><tr>';
+		echo '<th>' . esc_html__( 'Ad', 'ad-network' ) . '</th>';
+		echo '<th>' . esc_html__( 'Status', 'ad-network' ) . '</th>';
+		echo '<th class="num">' . esc_html__( 'Spent today', 'ad-network' ) . '</th>';
+		echo '<th>' . esc_html__( 'Daily budget', 'ad-network' ) . '</th>';
+		echo '<th class="num">' . esc_html__( 'Spent in all', 'ad-network' ) . '</th>';
+		echo '<th>' . esc_html__( 'Total budget', 'ad-network' ) . '</th>';
+		echo '</tr></thead><tbody>';
+		foreach ( $ads as $ad ) {
+			$reason = 'publish' === $ad->post_status ? Spending::blocked( $ad->ID ) : '';
+			$status = '' !== $reason ? Spending::reasonLabel( $reason ) : ( 'publish' === $ad->post_status ? __( 'Running', 'ad-network' ) : (string) get_post_status_object( $ad->post_status )->label );
+			$day    = (int) get_post_meta( $ad->ID, Spending::BUDGET_DAY, true );
+			$total  = (int) get_post_meta( $ad->ID, Spending::BUDGET_TOTAL, true );
+			echo '<tr>';
+			echo '<td>' . esc_html( get_the_title( $ad ) ) . '</td>';
+			printf( '<td class="%s">%s</td>', '' !== $reason ? 'adn-credits-balance--low' : '', esc_html( $status ) );
+			echo '<td class="num">' . esc_html( self::thousandths( Spending::spentToday( $ad->ID ) ) ) . '</td>';
+			printf(
+				'<td><input type="number" min="0" step="1" class="small-text" name="adn_budget[%1$d][day]" value="%2$s" aria-label="%3$s"> %4$s</td>',
+				(int) $ad->ID,
+				$day ? esc_attr( (string) $day ) : '',
+				/* translators: %s: ad name */
+				esc_attr( sprintf( __( 'Daily budget for %s', 'ad-network' ), get_the_title( $ad ) ) ),
+				esc_html( $name )
+			);
+			echo '<td class="num">' . esc_html( self::thousandths( (int) get_post_meta( $ad->ID, Spending::TOTAL, true ) ) ) . '</td>';
+			printf(
+				'<td><input type="number" min="0" step="1" class="small-text" name="adn_budget[%1$d][total]" value="%2$s" aria-label="%3$s"> %4$s</td>',
+				(int) $ad->ID,
+				$total ? esc_attr( (string) $total ) : '',
+				/* translators: %s: ad name */
+				esc_attr( sprintf( __( 'Total budget for %s', 'ad-network' ), get_the_title( $ad ) ) ),
+				esc_html( $name )
+			);
+			echo '</tr>';
+		}
+		echo '</tbody></table>';
+		submit_button( __( 'Save budgets', 'ad-network' ) );
+		echo '</form>';
+	}
+
+	/**
+	 * Thousandths of a credit as a number with up to one decimal, e.g. "12.4".
+	 *
+	 * @param int $thousandths Thousandths.
+	 */
+	public static function thousandths( int $thousandths ): string {
+		return number_format_i18n( $thousandths / 1000, 0 === $thousandths % 1000 ? 0 : 1 );
+	}
+
 	public static function render(): void {
 		$manage = current_user_can( self::MANAGE );
 		if ( ! $manage && ! Members::isMember() ) {
@@ -173,6 +283,7 @@ final class CreditsPage {
 		$fail = ! empty( $_GET['adn_error'] );
 		$gift = isset( $_GET['adn_gift'] ) ? absint( $_GET['adn_gift'] ) : null;
 		$each = absint( $_GET['adn_each'] ?? 0 );
+		$saved_budgets = ! empty( $_GET['adn_budgets'] );
 		// phpcs:enable
 		$typed = array();
 		if ( $fail ) {
@@ -186,6 +297,9 @@ final class CreditsPage {
 
 		if ( $done ) {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Saved.', 'ad-network' ) . '</p></div>';
+		}
+		if ( $saved_budgets ) {
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Budgets saved.', 'ad-network' ) . '</p></div>';
 		}
 		if ( null !== $gift ) {
 			$text = $gift
@@ -225,6 +339,18 @@ final class CreditsPage {
 			$balance < 0 ? ' adn-credits-balance--low' : '',
 			esc_html( Credits::format( $balance ) )
 		);
+		$owed = (int) get_user_meta( $user, Spending::USER_OWED, true );
+		if ( $owed > 0 ) {
+			echo '<p>' . esc_html(
+				sprintf(
+					/* translators: %s: amount, e.g. "12.4" */
+					__( 'Spent since the last update: %s more. It comes off your balance within the hour.', 'ad-network' ),
+					self::thousandths( $owed )
+				)
+			) . '</p>';
+		}
+		self::renderBudgets( $user );
+		echo '<h2>' . esc_html__( 'History', 'ad-network' ) . '</h2>';
 		/* translators: %s: what credits are called, e.g. "credits" */
 		echo '<p class="description">' . esc_html( sprintf( __( 'Every change to your %s, newest first.', 'ad-network' ), Credits::name() ) ) . '</p>';
 		self::renderLedger( array( 'user_id' => $user ), $page, false, 0 );
@@ -344,6 +470,10 @@ final class CreditsPage {
 		echo '</div>';
 
 		echo '</div>';
+
+		if ( $user ) {
+			self::renderBudgets( $user );
+		}
 
 		// Ledger.
 		if ( $user ) {

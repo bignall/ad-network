@@ -33,7 +33,7 @@ use AdNetwork\Tracking\Events;
 
 final class Earning {
 
-	/** Hourly: ad earnings and the allowance. */
+	/** Hourly: ad earnings, the allowance and billing members' ads. */
 	public const HOOK = 'adn_credits_hourly';
 
 	/** Kinds that count towards the daily limit. */
@@ -287,13 +287,14 @@ final class Earning {
 	// ----- Ads on members' posts -------------------------------------------------------------------
 
 	/**
-	 * Every hour: the allowance, and credits for ads seen on members' posts.
+	 * Every hour: the allowance, credits for ads seen on members' posts, and billing members' ads.
 	 *
 	 * @internal Hooked to `adn_credits_hourly`.
 	 */
 	public static function hourly(): void {
 		Allowance::run();
 		self::countAds();
+		Spending::bill();
 	}
 
 	/**

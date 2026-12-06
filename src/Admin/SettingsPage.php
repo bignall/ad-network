@@ -176,6 +176,27 @@ final class SettingsPage {
 		$f->number( 'earn_click', __( 'Per click', 'ad-network' ), '', 0, 1000000, 1, '', $name );
 
 		$f->heading(
+			__( 'Spending', 'ad-network' ),
+			$tracking
+				/* translators: %s: what credits are called */
+				? sprintf( __( 'What members pay in %s for views and clicks of their ads. Ads by editors and administrators are free. With both at 0, members\' ads are free too.', 'ad-network' ), $name )
+				: __( 'Needs tracking, which is off on this site. While it\'s off and a price is set, members\' ads wait ("Waiting for tracking"), so nothing is shown unpaid.', 'ad-network' )
+		);
+		$f->number( 'price_views', __( 'Per 1,000 views', 'ad-network' ), '', 0, 1000000, 1, '', $name );
+		$f->number( 'price_click', __( 'Per click', 'ad-network' ), '', 0, 1000000, 1, '', $name );
+		$f->number(
+			'low_balance',
+			__( 'Warn when below', 'ad-network' ),
+			/* translators: %s: what credits are called */
+			sprintf( __( 'Email a member once when their balance falls below this, and again when their ads pause because they\'re out of %s. 0 for only the second email.', 'ad-network' ), $name ),
+			0,
+			1000000,
+			1,
+			'',
+			$name
+		);
+
+		$f->heading(
 			__( 'Allowance', 'ad-network' ),
 			/* translators: %s: what credits are called */
 			sprintf( __( 'Every member gets %s regularly. 0 for no allowance.', 'ad-network' ), $name )

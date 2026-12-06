@@ -39,6 +39,9 @@ final class Ledger {
 	public const EARN_POST    = 'earn_post';
 	public const EARN_ADS     = 'earn_ads';
 
+	/** Paid for a member's ad's views and clicks (see Spending). */
+	public const SPEND = 'spend';
+
 	/** Taken back when what earned it is removed (a comment trashed, say). */
 	public const TAKEN_BACK = 'taken_back';
 
@@ -71,6 +74,7 @@ final class Ledger {
 			self::EARN_POST    => __( 'Post published', 'ad-network' ),
 			self::EARN_ADS     => __( 'Ads on your posts', 'ad-network' ),
 			self::TAKEN_BACK   => __( 'Taken back', 'ad-network' ),
+			self::SPEND        => __( 'Ad views and clicks', 'ad-network' ),
 		);
 		/**
 		 * Filters the labels of ledger entry kinds.
