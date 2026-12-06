@@ -364,3 +364,13 @@
 .adn-schedule-status {
 	margin: 0 0 16px;
 }
+
+/* Sticky bar and popup options in the placements table: one per line. */
+.adn-float-option {
+	display: block;
+	margin: 0 0 6px;
+}
+
+.adn-float-option select {
+	margin-left: 4px;
+}

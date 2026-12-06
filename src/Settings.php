@@ -126,6 +126,7 @@ final class Settings {
 			if ( array_key_exists( 'every', $placement['defaults'] ) ) {
 				$config['every'] = max( 1, min( 50, (int) ( $in['every'] ?? $placement['defaults']['every'] ) ) );
 			}
+			$config += Placements::cleanFloat( $in, $placement['defaults'] );
 			// A placement added in this save starts on, with its defaults.
 			if ( isset( $placement['custom'] ) && ! isset( $input['placements'][ $key ] ) ) {
 				$config = $placement['defaults'];

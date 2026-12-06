@@ -26,6 +26,47 @@ final class Placements {
 
 	public const DEFAULT_PRIORITY = 10;
 
+	/** How long a sticky bar or popup stays closed after a visitor closes it. */
+	public const CLOSED_FOR = array( 'page', 'visit', 'day', 'week' );
+
+	/** @return array<string, string> "Stays closed for" choices. */
+	public static function closedForChoices(): array {
+		return array(
+			'page'  => __( 'this page only', 'ad-network' ),
+			'visit' => __( 'the rest of the visit', 'ad-network' ),
+			'day'   => __( 'a day', 'ad-network' ),
+			'week'  => __( 'a week', 'ad-network' ),
+		);
+	}
+
+	/**
+	 * A floating placement's options (sticky bar, popup), cleaned. Only the options the placement
+	 * has are kept.
+	 *
+	 * @param array<string, mixed> $in       Submitted options.
+	 * @param array<string, mixed> $defaults The placement's defaults.
+	 * @return array<string, mixed>
+	 */
+	public static function cleanFloat( array $in, array $defaults ): array {
+		$out = array();
+		if ( array_key_exists( 'position', $defaults ) ) {
+			$out['position'] = in_array( $in['position'] ?? '', array( 'top', 'bottom' ), true ) ? $in['position'] : $defaults['position'];
+		}
+		if ( array_key_exists( 'closed_for', $defaults ) ) {
+			$out['closed_for'] = in_array( $in['closed_for'] ?? '', self::CLOSED_FOR, true ) ? $in['closed_for'] : $defaults['closed_for'];
+		}
+		if ( array_key_exists( 'trigger', $defaults ) ) {
+			$out['trigger'] = in_array( $in['trigger'] ?? '', array( 'delay', 'scroll' ), true ) ? $in['trigger'] : $defaults['trigger'];
+		}
+		if ( array_key_exists( 'delay', $defaults ) ) {
+			$out['delay'] = max( 0, min( 300, (int) ( $in['delay'] ?? $defaults['delay'] ) ) );
+		}
+		if ( array_key_exists( 'scroll', $defaults ) ) {
+			$out['scroll'] = max( 1, min( 100, (int) ( $in['scroll'] ?? $defaults['scroll'] ) ) );
+		}
+		return $out;
+	}
+
 	/** @return array<string, string> Location => label. */
 	public static function locations(): array {
 		return array(
@@ -185,6 +226,18 @@ final class Placements {
 				'description' => __( 'Inside posts, after the chosen paragraph.', 'ad-network' ),
 				'formats'     => array( Sizes::FORMAT_RECTANGLE, Sizes::FORMAT_BANNER ),
 				'defaults'    => array( 'enabled' => 0, 'category' => '', 'desktop' => 'medium_rectangle', 'mobile' => 'medium_rectangle', 'paragraph' => 3 ),
+			),
+			'sticky'     => array(
+				'label'       => __( 'Sticky bar', 'ad-network' ),
+				'description' => __( 'Pinned to the bottom (or top) of the screen as the visitor scrolls, with a close button.', 'ad-network' ),
+				'formats'     => array( Sizes::FORMAT_BANNER ),
+				'defaults'    => array( 'enabled' => 0, 'category' => '', 'desktop' => 'leaderboard', 'mobile' => 'mobile_banner', 'position' => 'bottom', 'closed_for' => 'visit' ),
+			),
+			'popup'      => array(
+				'label'       => __( 'Popup', 'ad-network' ),
+				'description' => __( 'In the middle of the screen over a dimmed page, after a delay or once the visitor has scrolled; with a close button.', 'ad-network' ),
+				'formats'     => array( Sizes::FORMAT_RECTANGLE, Sizes::FORMAT_VERTICAL, Sizes::FORMAT_BANNER ),
+				'defaults'    => array( 'enabled' => 0, 'category' => '', 'desktop' => 'medium_rectangle', 'mobile' => 'medium_rectangle', 'trigger' => 'delay', 'delay' => 5, 'scroll' => 50, 'closed_for' => 'day' ),
 			),
 			'sidebar'    => array(
 				'label'       => __( 'Sidebar', 'ad-network' ),

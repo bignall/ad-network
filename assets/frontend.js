@@ -8,6 +8,11 @@
  * Frequency caps: for ads that have them, views are also remembered in this browser
  * (localStorage "adnSeen": ad ID => how long to keep them, and [time, size, version] per view)
  * and sent with each request as ages in seconds, so the server can leave out ads seen enough.
+ *
+ * Sticky bar and popup ([data-adn-float]): shown once their slot has an ad. The popup's slot is
+ * only asked for when it opens (after a delay or a scroll depth). Closing one keeps it closed for
+ * the placement's "stays closed for": this page, the visit (sessionStorage) or a day or week
+ * (localStorage "adnClosed": placement => until).
  */
 ( function () {
 	'use strict';
@@ -175,6 +180,156 @@
 		slot.addEventListener( 'auxclick', onClick );
 	}
 
+	/* Sticky bar and popup. */
+
+	var CLOSED_KEY = 'adnClosed';
+	var CLOSED_DAYS = { day: 1, week: 7 };
+	var lastFocus = null;
+
+	function storageGet( store, key ) {
+		try {
+			var value = JSON.parse( window[ store ].getItem( key ) || '{}' );
+			return value && 'object' === typeof value ? value : {};
+		} catch ( e ) {
+			return {};
+		}
+	}
+
+	function storageSet( store, key, value ) {
+		try {
+			window[ store ].setItem( key, JSON.stringify( value ) );
+		} catch ( e ) {}
+	}
+
+	function isClosed( name ) {
+		if ( storageGet( 'sessionStorage', CLOSED_KEY )[ name ] ) {
+			return true;
+		}
+		return ( storageGet( 'localStorage', CLOSED_KEY )[ name ] || 0 ) > Date.now();
+	}
+
+	function rememberClosed( name, closedFor ) {
+		if ( 'visit' === closedFor ) {
+			var visit = storageGet( 'sessionStorage', CLOSED_KEY );
+			visit[ name ] = 1;
+			storageSet( 'sessionStorage', CLOSED_KEY, visit );
+		} else if ( CLOSED_DAYS[ closedFor ] ) {
+			var until = storageGet( 'localStorage', CLOSED_KEY );
+			var now = Date.now();
+			Object.keys( until ).forEach( function ( key ) {
+				if ( until[ key ] <= now ) {
+					delete until[ key ];
+				}
+			} );
+			until[ name ] = now + CLOSED_DAYS[ closedFor ] * 86400000;
+			storageSet( 'localStorage', CLOSED_KEY, until );
+		}
+	}
+
+	/** Make room for a sticky bar so it doesn't cover the top or bottom of the page. */
+	function padFor( float, on ) {
+		var side = float.classList.contains( 'adn-float--top' ) ? 'paddingTop' : 'paddingBottom';
+		var body = document.body;
+		if ( on ) {
+			float.adnPadding = body.style[ side ];
+			var current = parseFloat( window.getComputedStyle( body )[ side ] ) || 0;
+			body.style[ side ] = ( current + float.offsetHeight ) + 'px';
+		} else if ( undefined !== float.adnPadding ) {
+			body.style[ side ] = float.adnPadding;
+		}
+	}
+
+	function showFloat( float ) {
+		float.hidden = false;
+		if ( 'popup' === float.getAttribute( 'data-adn-float' ) ) {
+			lastFocus = document.activeElement;
+			var close = float.querySelector( '[data-adn-close]' );
+			if ( close ) {
+				close.focus();
+			}
+		} else {
+			padFor( float, true );
+		}
+	}
+
+	function closeFloat( float ) {
+		if ( float.hidden && float.parentNode ) {
+			float.parentNode.removeChild( float );
+			return;
+		}
+		rememberClosed( float.getAttribute( 'data-adn-float' ), float.getAttribute( 'data-adn-closed-for' ) );
+		if ( 'popup' === float.getAttribute( 'data-adn-float' ) ) {
+			if ( lastFocus && lastFocus.focus ) {
+				lastFocus.focus();
+			}
+		} else {
+			padFor( float, false );
+		}
+		if ( float.parentNode ) {
+			float.parentNode.removeChild( float );
+		}
+	}
+
+	function openPopup( popup ) {
+		if ( popup.adnOpening ) {
+			return;
+		}
+		popup.adnOpening = true;
+		load( popup ).then( function () {
+			if ( popup.querySelector( '.adn-slot--filled' ) ) {
+				showFloat( popup );
+			} else if ( popup.parentNode ) {
+				popup.parentNode.removeChild( popup );
+			}
+		} );
+	}
+
+	/** How far down the page the visitor is, 0–100 (a page too short to scroll counts as 100). */
+	function scrolled() {
+		var room = document.documentElement.scrollHeight - window.innerHeight;
+		return room <= 0 ? 100 : Math.min( 100, ( window.scrollY / room ) * 100 );
+	}
+
+	function setUpFloats() {
+		Array.prototype.forEach.call( document.querySelectorAll( '[data-adn-float]' ), function ( float ) {
+			var name = float.getAttribute( 'data-adn-float' );
+			if ( isClosed( name ) ) {
+				float.parentNode.removeChild( float );
+				return;
+			}
+			float.addEventListener( 'click', function ( event ) {
+				// The close button, or the dimmed page around a popup.
+				if ( event.target.closest( '[data-adn-close]' ) || ( 'popup' === name && event.target === float ) ) {
+					closeFloat( float );
+				}
+			} );
+			if ( 'popup' !== name ) {
+				return;
+			}
+			if ( 'scroll' === float.getAttribute( 'data-adn-trigger' ) ) {
+				var depth = parseInt( float.getAttribute( 'data-adn-scroll' ), 10 ) || 50;
+				var onScroll = function () {
+					if ( scrolled() >= depth ) {
+						window.removeEventListener( 'scroll', onScroll );
+						openPopup( float );
+					}
+				};
+				window.addEventListener( 'scroll', onScroll, { passive: true } );
+				onScroll();
+			} else {
+				setTimeout( function () {
+					openPopup( float );
+				}, ( parseInt( float.getAttribute( 'data-adn-delay' ), 10 ) || 0 ) * 1000 );
+			}
+		} );
+		document.addEventListener( 'keydown', function ( event ) {
+			var popup = document.querySelector( '[data-adn-float="popup"]:not([hidden])' );
+			if ( 'Escape' === event.key && popup ) {
+				closeFloat( popup );
+			}
+		} );
+	}
+
 	function fill( slot, ad ) {
 		var box = slot.querySelector( '.adn-slot__ad' ) || slot;
 		box.innerHTML = ad.html;
@@ -187,6 +342,10 @@
 		slot.adnVersion = ad.version || '';
 		slot.setAttribute( 'data-adn-ad', String( ad.ad ) );
 		slot.classList.add( 'adn-slot--filled' );
+		var float = slot.closest( '[data-adn-float="sticky"]' );
+		if ( float ) {
+			showFloat( float );
+		}
 		if ( ad.token || slot.adnCap ) {
 			watchViews( slot );
 		}
@@ -227,6 +386,11 @@
 		} );
 
 		Array.prototype.forEach.call( slots, function ( slot ) {
+			// The popup's slot waits until the popup opens.
+			var lazy = slot.closest( '[data-adn-lazy]' );
+			if ( lazy && ! ( root && ( root === lazy || lazy.contains( root ) ) ) ) {
+				return;
+			}
 			if ( ! slot.hasAttribute( 'data-adn-source' ) && refreshing.some( function ( list ) {
 				return list.contains( slot );
 			} ) ) {
@@ -283,6 +447,11 @@
 						fill( byId[ id ], ads[ id ] );
 					} else {
 						byId[ id ].classList.add( 'adn-slot--empty' );
+						// A sticky bar with no ad stays away.
+						var empty = byId[ id ].closest( '[data-adn-float="sticky"]' );
+						if ( empty && empty.parentNode ) {
+							empty.parentNode.removeChild( empty );
+						}
 					}
 				} );
 				// Ad spots inside the lists (new, or kept when the fresh pick failed).
@@ -302,11 +471,14 @@
 	// Let themes and builders load slots they add after the page has loaded.
 	window.adnLoad = load;
 
-	if ( 'loading' === document.readyState ) {
-		document.addEventListener( 'DOMContentLoaded', function () {
-			load();
-		} );
-	} else {
+	function start() {
+		setUpFloats();
 		load();
+	}
+
+	if ( 'loading' === document.readyState ) {
+		document.addEventListener( 'DOMContentLoaded', start );
+	} else {
+		start();
 	}
 }() );

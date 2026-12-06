@@ -175,6 +175,7 @@ final class SettingsPage {
 													<?php esc_html_e( 'posts', 'ad-network' ); ?>
 												</label>
 											<?php endif; ?>
+											<?php self::floatOptions( $s, $key, $config ); ?>
 										</td>
 									</tr>
 								<?php endforeach; ?>
@@ -212,6 +213,42 @@ final class SettingsPage {
 			__( 'Your own placements. Set one up here, save, and it appears in the table above to choose its category and sizes. Place it with its shortcode, or pick it in the Ad Spot block or the Ad Slot widget; the automatic ones are also added for you. Change it here and every spot that uses it changes too.', 'ad-network' )
 		);
 		$f->rows( array( self::class, 'customPlacementRows' ) );
+	}
+
+	/**
+	 * A sticky bar's or popup's own options in the placements table.
+	 *
+	 * @param array<string, mixed> $config The placement's settings.
+	 */
+	private static function floatOptions( Store $s, string $key, array $config ): void {
+		$select = static function ( string $field, array $choices, string $label ) use ( $s, $key, $config ): void {
+			printf( '<label class="adn-float-option">%s <select name="%s">', esc_html( $label ), esc_attr( $s->field( 'placements', $key, $field ) ) );
+			foreach ( $choices as $value => $text ) {
+				printf( '<option value="%s" %s>%s</option>', esc_attr( (string) $value ), selected( (string) $config[ $field ], (string) $value, false ), esc_html( $text ) );
+			}
+			echo '</select></label>';
+		};
+		if ( array_key_exists( 'position', $config ) ) {
+			$select( 'position', array( 'bottom' => __( 'Bottom of the screen', 'ad-network' ), 'top' => __( 'Top of the screen', 'ad-network' ) ), __( 'Where', 'ad-network' ) );
+		}
+		if ( array_key_exists( 'trigger', $config ) ) {
+			$select( 'trigger', array( 'delay' => __( 'after a delay', 'ad-network' ), 'scroll' => __( 'after scrolling', 'ad-network' ) ), __( 'Opens', 'ad-network' ) );
+			printf(
+				'<label class="adn-float-option"><input type="number" min="0" max="300" class="small-text" name="%s" value="%s"> %s</label>',
+				esc_attr( $s->field( 'placements', $key, 'delay' ) ),
+				esc_attr( (string) $config['delay'] ),
+				esc_html__( 'seconds in (for a delay)', 'ad-network' )
+			);
+			printf(
+				'<label class="adn-float-option"><input type="number" min="1" max="100" class="small-text" name="%s" value="%s"> %s</label>',
+				esc_attr( $s->field( 'placements', $key, 'scroll' ) ),
+				esc_attr( (string) $config['scroll'] ),
+				esc_html__( '% down the page (for scrolling)', 'ad-network' )
+			);
+		}
+		if ( array_key_exists( 'closed_for', $config ) ) {
+			$select( 'closed_for', Placements::closedForChoices(), __( 'Once closed, stays closed for', 'ad-network' ) );
+		}
 	}
 
 	/**
