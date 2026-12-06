@@ -30,8 +30,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 4.1 | Member accounts (Advertiser role) and a review queue for new ads and edits | Done (0.20.0) |
 | 4.2 | Credit ledger: balances, history, giving and taking by hand | Done (0.21.0) |
 | 4.3 | Earning credits: activity, ads on members' posts, an allowance, gifts to everyone | Done (0.22.0) |
-| 4.4 | Spending credits on ads: prices per view and click, budgets, pausing, emails | **Done (0.23.0)** |
-| 4.5 | Other websites as members: a cross-site exchange | Planned |
+| 4.4 | Spending credits on ads: prices per view and click, budgets, pausing, emails | Done (0.23.0) |
+| 4.5 | The exchange: members' websites show members' ads and earn a share | **Done (0.24.0)** |
 | 5 | Buying credits and placements | Planned |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
 
@@ -222,6 +222,35 @@ Members hold credits (0.21.0), earn them (0.22.0) and spend them on their ads (0
 
   Name your kind with the `adn_ledger_kinds` filter, and react to new entries with the
   `adn_ledger_recorded` action.
+
+## The exchange
+
+A site can run an exchange (0.24.0): members' own websites show members' ads and earn a share of
+what the advertisers pay. The site that runs it is the **hub**; members' websites are **partners**.
+
+- **On the hub:** **Ads → Settings → Exchange → Run an exchange on this site**, and the share
+  partners earn (70% by default). It needs tracking: the hub counts every view and click itself.
+- **Adding a website:** a member adds it under **Ads → Credits → Your sites in the exchange** and
+  gets a key, shown once (only a hash is kept). Administrators can add and remove members' sites
+  from the member's page there.
+- **Joining:** on the partner site (Ad Network 0.24.0 or later), **Ads → Settings → Exchange**:
+  the hub's address and the key. Saving sends the key to the hub once
+  (`POST /wp-json/adn/v1/exchange/join`, key in `X-ADN-Key`); the hub checks it and that the
+  partner's address matches the one the key was made for.
+- **Which ads:** members' ads marked **Also show** under Ads → Credits → Ads and budgets. They pay
+  the same prices on partner sites, from the same budgets, and pause the same way. Not shown on
+  partners: a site owner's own ads (on their own site), HTML ads with third-party code, and ads
+  limited by "Only show on" targeting (that's about the hub's pages; phones-or-desktops still
+  applies). Ads by editors and administrators aren't in the exchange.
+- **Showing:** the partner's loader asks the hub (`POST /wp-json/adn/v1/exchange/serve`, by size
+  only) for spots the partner has no ad for, and, with **Exchange ads in N% of spots**, for that
+  share of spots first; a spot either side leaves empty asks the other. The hub only answers
+  browsers on the partner's own address (their `Origin`), records each serve as placement `x:{site}`,
+  and the ad reports its view and click to the hub. Partners count and store nothing.
+- **Paying:** each view or click of an exchange ad charges the advertiser as usual and adds the
+  partner's share (in thousandths of a credit, rounded down) to what its site is owed. Every hour
+  each site's whole credits become one entry in its member's history ("My blog: 1,240 views, 3
+  clicks"), fractions carried over. Removing a site pays what it's owed first.
 
 ## Placing ads
 

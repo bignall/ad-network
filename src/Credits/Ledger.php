@@ -39,6 +39,9 @@ final class Ledger {
 	public const EARN_POST    = 'earn_post';
 	public const EARN_ADS     = 'earn_ads';
 
+	/** Earned by a member's website showing exchange ads (see Exchange\Hub). */
+	public const EARN_EXCHANGE = 'earn_exchange';
+
 	/** Paid for a member's ad's views and clicks (see Spending). */
 	public const SPEND = 'spend';
 
@@ -73,6 +76,7 @@ final class Ledger {
 			self::EARN_COMMENT => __( 'Comment approved', 'ad-network' ),
 			self::EARN_POST    => __( 'Post published', 'ad-network' ),
 			self::EARN_ADS     => __( 'Ads on your posts', 'ad-network' ),
+			self::EARN_EXCHANGE => __( 'Exchange ads on your site', 'ad-network' ),
 			self::TAKEN_BACK   => __( 'Taken back', 'ad-network' ),
 			self::SPEND        => __( 'Ad views and clicks', 'ad-network' ),
 		);

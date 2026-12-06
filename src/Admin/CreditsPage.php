@@ -20,6 +20,8 @@ use AdNetwork\App;
 use AdNetwork\Credits\Credits;
 use AdNetwork\Credits\Ledger;
 use AdNetwork\Credits\Spending;
+use AdNetwork\Exchange\Hub;
+use AdNetwork\Exchange\Sites;
 use AdNetwork\Members;
 
 final class CreditsPage {
@@ -35,6 +37,9 @@ final class CreditsPage {
 
 	private const BUDGETS = 'adn_ad_budgets';
 
+	private const SITE_ADD    = 'adn_site_add';
+	private const SITE_REMOVE = 'adn_site_remove';
+
 	private const PER_PAGE = 50;
 
 	public static function init(): void {
@@ -43,6 +48,8 @@ final class CreditsPage {
 		add_action( 'admin_post_' . self::ACTION, array( self::class, 'adjust' ) );
 		add_action( 'admin_post_' . self::GIFT, array( self::class, 'gift' ) );
 		add_action( 'admin_post_' . self::BUDGETS, array( self::class, 'budgets' ) );
+		add_action( 'admin_post_' . self::SITE_ADD, array( self::class, 'addSite' ) );
+		add_action( 'admin_post_' . self::SITE_REMOVE, array( self::class, 'removeSite' ) );
 	}
 
 	/**
@@ -184,6 +191,9 @@ final class CreditsPage {
 			}
 			$owner = (int) $ad->post_author;
 			Spending::setBudgets( $ad_id, absint( $budget['day'] ?? 0 ), absint( $budget['total'] ?? 0 ) );
+			if ( ! empty( $budget['has_exchange'] ) ) {
+				update_post_meta( $ad_id, Hub::AD_META, empty( $budget['exchange'] ) ? 0 : 1 );
+			}
 		}
 		$args = array( 'adn_budgets' => 1 );
 		if ( $manage && $owner ) {
@@ -191,6 +201,137 @@ final class CreditsPage {
 		}
 		wp_safe_redirect( self::url( $args ) . '#adn-budgets' );
 		exit;
+	}
+
+	/**
+	 * Add a member's website to the exchange.
+	 *
+	 * @internal Hooked to `admin_post_adn_site_add`.
+	 */
+	public static function addSite(): void {
+		check_admin_referer( self::SITE_ADD );
+		$manage = current_user_can( self::MANAGE );
+		$user   = $manage ? absint( $_POST['adn_site_user'] ?? 0 ) : get_current_user_id();
+		if ( ! Hub::on() || ! $user || ! Members::isMember( $user ) || ( ! $manage && ! Members::isMember() ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'ad-network' ), 403 );
+		}
+		$result = Sites::add(
+			$user,
+			sanitize_text_field( wp_unslash( (string) ( $_POST['adn_site_name'] ?? '' ) ) ),
+			esc_url_raw( wp_unslash( (string) ( $_POST['adn_site_url'] ?? '' ) ) )
+		);
+		$key  = 'adn_site_msg_' . get_current_user_id();
+		$args = $manage ? array( 'user' => $user ) : array();
+		if ( is_wp_error( $result ) ) {
+			set_transient( $key, array( 'error' => $result->get_error_message() ), 300 );
+		} else {
+			// The key is shown once, on the next screen.
+			set_transient( $key, array( 'key' => $result['key'], 'id' => $result['id'] ), 300 );
+		}
+		wp_safe_redirect( self::url( $args + array( 'adn_site' => 1 ) ) . '#adn-sites' );
+		exit;
+	}
+
+	/**
+	 * Remove a website from the exchange, paying what it has earned first.
+	 *
+	 * @internal Hooked to `admin_post_adn_site_remove`.
+	 */
+	public static function removeSite(): void {
+		check_admin_referer( self::SITE_REMOVE );
+		$site   = Sites::get( absint( $_POST['adn_site'] ?? 0 ) );
+		$manage = current_user_can( self::MANAGE );
+		if ( ! $site || ( ! $manage && (int) $site->user_id !== get_current_user_id() ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to do that.', 'ad-network' ), 403 );
+		}
+		Hub::paySite( $site );
+		Sites::remove( (int) $site->id );
+		wp_safe_redirect( self::url( $manage ? array( 'user' => (int) $site->user_id ) : array() ) . '#adn-sites' );
+		exit;
+	}
+
+	/**
+	 * A member's websites in the exchange, and a form to add one.
+	 *
+	 * @param int  $user   Member.
+	 * @param bool $manage Whether an administrator is looking.
+	 */
+	private static function renderSites( int $user, bool $manage ): void {
+		if ( ! Hub::on() ) {
+			return;
+		}
+		$sites = Sites::of( $user );
+		$msg   = get_transient( 'adn_site_msg_' . get_current_user_id() );
+		delete_transient( 'adn_site_msg_' . get_current_user_id() );
+
+		echo '<h2 id="adn-sites">' . esc_html( $manage ? __( 'Their sites in the exchange', 'ad-network' ) : __( 'Your sites in the exchange', 'ad-network' ) ) . '</h2>';
+		echo '<p class="description">' . esc_html(
+			sprintf(
+				/* translators: 1: percentage, 2: what credits are called */
+				__( 'Show this site\'s exchange ads on your own website and earn %1$s%% of what the advertisers pay, in %2$s. Add your website to get a key, then enter it in Ad Network on your website under Ads → Settings → Exchange.', 'ad-network' ),
+				number_format_i18n( Hub::share() ),
+				Credits::name()
+			)
+		) . '</p>';
+
+		if ( is_array( $msg ) && isset( $msg['error'] ) ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( (string) $msg['error'] ) . '</p></div>';
+		} elseif ( is_array( $msg ) && isset( $msg['key'] ) ) {
+			echo '<div class="notice notice-success inline adn-site-key"><p><strong>' . esc_html__( 'Website added. Here is its key, shown only this once:', 'ad-network' ) . '</strong></p>';
+			printf( '<p><input type="text" readonly class="large-text code" value="%s" onfocus="this.select()"></p>', esc_attr( (string) $msg['key'] ) );
+			echo '<p>' . esc_html(
+				sprintf(
+					/* translators: %s: this site's address */
+					__( 'On your website, go to Ads → Settings → Exchange, enter this site\'s address (%s) and the key, and save.', 'ad-network' ),
+					home_url( '/' )
+				)
+			) . '</p></div>';
+		}
+
+		if ( $sites ) {
+			echo '<table class="widefat striped adn-credits-ledger"><thead><tr>';
+			echo '<th>' . esc_html__( 'Website', 'ad-network' ) . '</th><th>' . esc_html__( 'Status', 'ad-network' ) . '</th><th class="num">' . esc_html__( 'Earned', 'ad-network' ) . '</th><th></th>';
+			echo '</tr></thead><tbody>';
+			foreach ( $sites as $site ) {
+				if ( empty( $site->joined_at ) ) {
+					$status = __( 'Waiting for the key to be entered', 'ad-network' );
+				} elseif ( ! empty( $site->seen_at ) ) {
+					/* translators: %s: date and time */
+					$status = sprintf( __( 'Showing ads (last %s)', 'ad-network' ), self::when( (string) $site->seen_at ) );
+				} else {
+					$status = __( 'Joined, no ads shown yet', 'ad-network' );
+				}
+				echo '<tr>';
+				printf( '<td><strong>%1$s</strong><br><a href="%2$s">%3$s</a></td>', esc_html( (string) $site->name ), esc_url( (string) $site->url ), esc_html( (string) $site->host ) );
+				echo '<td>' . esc_html( $status ) . '</td>';
+				echo '<td class="num">' . esc_html( number_format_i18n( self::earnedBy( (int) $site->id ) ) ) . '</td>';
+				printf( '<td><form method="post" action="%s" onsubmit="return confirm(this.dataset.confirm)" data-confirm="%s">', esc_url( admin_url( 'admin-post.php' ) ), esc_attr__( 'Remove this website? Its key stops working at once.', 'ad-network' ) );
+				wp_nonce_field( self::SITE_REMOVE );
+				printf( '<input type="hidden" name="action" value="%s"><input type="hidden" name="adn_site" value="%d">', esc_attr( self::SITE_REMOVE ), (int) $site->id );
+				submit_button( __( 'Remove', 'ad-network' ), 'link-delete small', 'submit', false );
+				echo '</form></td></tr>';
+			}
+			echo '</tbody></table>';
+		}
+
+		printf( '<form method="post" action="%s" class="adn-site-add">', esc_url( admin_url( 'admin-post.php' ) ) );
+		wp_nonce_field( self::SITE_ADD );
+		printf( '<input type="hidden" name="action" value="%s"><input type="hidden" name="adn_site_user" value="%d">', esc_attr( self::SITE_ADD ), $user );
+		echo '<p><label for="adn-site-name">' . esc_html__( 'Website name', 'ad-network' ) . '</label><br><input type="text" id="adn-site-name" name="adn_site_name" class="regular-text" maxlength="100"></p>';
+		echo '<p><label for="adn-site-url">' . esc_html__( 'Address', 'ad-network' ) . '</label><br><input type="url" id="adn-site-url" name="adn_site_url" class="regular-text" placeholder="https://" required></p>';
+		submit_button( __( 'Add website', 'ad-network' ), 'secondary', 'submit-site', false );
+		echo '</form>';
+	}
+
+	/**
+	 * Credits a site has earned in all.
+	 *
+	 * @param int $site_id Site ID.
+	 */
+	private static function earnedBy( int $site_id ): int {
+		global $wpdb;
+		$table = Ledger::table()->tableName();
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(amount), 0) FROM `$table` WHERE kind = %s AND ref_id = %d", Ledger::EARN_EXCHANGE, $site_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
 	}
 
 	/**
@@ -228,6 +369,10 @@ final class CreditsPage {
 		echo '<th>' . esc_html__( 'Daily budget', 'ad-network' ) . '</th>';
 		echo '<th class="num">' . esc_html__( 'Spent in all', 'ad-network' ) . '</th>';
 		echo '<th>' . esc_html__( 'Total budget', 'ad-network' ) . '</th>';
+		$exchange = Hub::on();
+		if ( $exchange ) {
+			echo '<th>' . esc_html__( 'Partner sites', 'ad-network' ) . '</th>';
+		}
 		echo '</tr></thead><tbody>';
 		foreach ( $ads as $ad ) {
 			$reason = 'publish' === $ad->post_status ? Spending::blocked( $ad->ID ) : '';
@@ -255,10 +400,21 @@ final class CreditsPage {
 				esc_attr( sprintf( __( 'Total budget for %s', 'ad-network' ), get_the_title( $ad ) ) ),
 				esc_html( $name )
 			);
+			if ( $exchange ) {
+				printf(
+					'<td><input type="hidden" name="adn_budget[%1$d][has_exchange]" value="1"><label><input type="checkbox" name="adn_budget[%1$d][exchange]" value="1" %2$s> %3$s</label></td>',
+					(int) $ad->ID,
+					checked( (bool) get_post_meta( $ad->ID, Hub::AD_META, true ), true, false ),
+					esc_html__( 'Also show', 'ad-network' )
+				);
+			}
 			echo '</tr>';
 		}
 		echo '</tbody></table>';
-		submit_button( __( 'Save budgets', 'ad-network' ) );
+		if ( $exchange ) {
+			echo '<p class="description">' . esc_html__( '"Also show" puts an ad on partner sites in this site\'s exchange too. It pays the same prices there, from the same budgets. HTML ads with third-party code, and ads limited to some of this site\'s pages, stay on this site.', 'ad-network' ) . '</p>';
+		}
+		submit_button( $exchange ? __( 'Save', 'ad-network' ) : __( 'Save budgets', 'ad-network' ) );
 		echo '</form>';
 	}
 
@@ -350,6 +506,7 @@ final class CreditsPage {
 			) . '</p>';
 		}
 		self::renderBudgets( $user );
+		self::renderSites( $user, false );
 		echo '<h2>' . esc_html__( 'History', 'ad-network' ) . '</h2>';
 		/* translators: %s: what credits are called, e.g. "credits" */
 		echo '<p class="description">' . esc_html( sprintf( __( 'Every change to your %s, newest first.', 'ad-network' ), Credits::name() ) ) . '</p>';
@@ -473,6 +630,9 @@ final class CreditsPage {
 
 		if ( $user ) {
 			self::renderBudgets( $user );
+			if ( Members::isMember( $user ) ) {
+				self::renderSites( $user, true );
+			}
 		}
 
 		// Ledger.

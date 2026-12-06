@@ -167,6 +167,11 @@ final class Frontend {
 			'pageId'     => is_singular() ? get_queried_object_id() : 0,
 			'context'    => Targeting::context(), // For ads' targeting.
 		);
+		// In another site's exchange: where to ask for its ads.
+		$exchange = \AdNetwork\Exchange\Partner::config();
+		if ( $exchange ) {
+			$config['exchange'] = $exchange;
+		}
 		// Logged-in pages are rarely cached, so the nonce is fresh; it lets the REST API know who's
 		// looking (so admins can be left out of the stats). Cached pages never include one.
 		if ( is_user_logged_in() ) {

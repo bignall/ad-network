@@ -58,6 +58,8 @@ final class Bootstrap {
 			->task( new Tasks\CleanupTask() )
 			// 0.21.0: members' credits.
 			->tables( Credits\Ledger::table() )
+			// 0.24.0: partner sites in this site's exchange.
+			->tables( Exchange\Sites::table() )
 			// 0.22.0: ad earnings and the allowance.
 			->cron( Credits\Earning::HOOK, 'hourly' )
 			// 0.20.0: members who run their own ads (see Members).
