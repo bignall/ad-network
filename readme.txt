@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.20.0
+Stable tag: 0.21.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,6 +19,7 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Targeting: show an ad only on certain categories, tags, posts, pages or kinds of page, or never on them, and on phones, desktops or both.
 * Turn ads off on any post or page, or keep only the ad spots you placed there.
 * Members: people with the Advertiser role run their own ads from a simplified wp-admin, and every new ad and edit waits for your review.
+* Credits: every member has a balance and a full history. Give or take credits by hand, and call them whatever you like (points, coins...).
 * Place an ad spot anywhere with the Ad Spot block, the [adn_slot category="hero"] shortcode (works in Etch), a widget or a template tag.
 * A spot shows ads of any size from its category, or only one size with the space reserved so the page doesn't move.
 * Automatic header, footer, in-content and sidebar placements, with a separate size for phones.
@@ -29,6 +30,13 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.21.0 =
+* Credits: members now have a credit balance, kept in a ledger where every change is recorded with its date, amount, note and the balance after it.
+* Ads → Credits: give or take credits with a note, see every member's balance, and read the full history or one member's. A balance never goes below zero unless you choose to allow it.
+* Members see their balance in the admin bar, in a box at the top of their Dashboard, and on Ads → Credits with their history.
+* Rename credits under Ads → Settings → Members (points, coins...); every screen uses your name.
+* For developers: Ledger::record() and Ledger::balance(), the adn_ledger_kinds filter and the adn_ledger_recorded action.
 
 = 0.20.0 =
 * Members: a new Advertiser role, plus any roles you tick under Ads → Settings → Members, can run their own ads. They get a simplified wp-admin: only their own ads and uploads, and no star rating or cloaked links.
