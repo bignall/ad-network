@@ -134,6 +134,8 @@ final class Rest {
 	public static function serve( WP_REST_Request $request ): WP_REST_Response {
 		$page     = (int) $request['page'];
 		$track    = self::tracking();
+		// A page set to "No ads" in its Ads box gets none, even in lists picked again in the browser.
+		$no_ads   = $page > 0 && ! PostAds::allowsAny( PostAds::get( $page ) );
 		$ads      = self::running( Ads::servable(), time(), wp_timezone() );
 		$selector = new Selector( self::underCaps( $ads, Caps::views( $request['seen'] ) ) );
 		$used     = array_fill_keys( array_filter( array_map( 'absint', (array) $request['exclude'] ) ), true );
@@ -155,6 +157,9 @@ final class Rest {
 				continue;
 			}
 
+			if ( $no_ads ) {
+				continue;
+			}
 			$size      = sanitize_key( (string) ( $slot['size'] ?? '' ) );
 			$category  = sanitize_title( (string) ( $slot['category'] ?? '' ) );
 			$placement = sanitize_key( (string) ( $slot['placement'] ?? '' ) );

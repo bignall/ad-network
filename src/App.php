@@ -46,6 +46,7 @@ final class App {
 		if ( is_admin() ) {
 			Admin\AdEditor::init();
 			Admin\AdList::init();
+			Admin\PostAdsBox::init();
 			Admin\SettingsPage::init( $plugin );
 			Admin\SharePage::init( $plugin );
 			if ( Features::on( Features::STATS ) ) {

@@ -22,8 +22,9 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 2.13 | Connected sites: a synced copy of another site's ads, by category | Done (0.12.0) |
 | 2.14 | Ads in several sizes, each an image or HTML; several versions of one size | Done (0.13.0, 0.13.1) |
 | 3.1 | Frequency caps per visitor: for the whole ad, each size or each version | Done (0.14.0) |
-| 3.2 | Scheduling: start and end, days of the week, hours of the day | **Done (0.15.0)** |
-| 3 | Popup and sticky placements, targeting, per-post opt-out | Planned |
+| 3.2 | Scheduling: start and end, days of the week, hours of the day | Done (0.15.0) |
+| 3.3 | Per-post opt-out: all ads, only placed spots, or none | **Done (0.16.0)** |
+| 3 | Popup and sticky placements, targeting | Planned |
 | 4 | Member accounts, credit ledger, earning credits for views/clicks, spending credits on ads, review queue | Planned |
 | 5 | Buying credits and placements | Planned |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
@@ -61,6 +62,12 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
   page caches. The Ads list shows "Starts …", "Scheduled" or "Ended", and Todo Hub flags a
   published ad whose schedule has ended. Stored in `_adn_schedule` (see `src/Schedule.php`); it
   travels with shared and synced ads.
+- **Ads on one post or page.** Each post, page and public custom post type has an **Ads** box on
+  its edit screen: **Show ads** (the default), **Only ad spots placed on this page** (no automatic
+  header, footer, in-content, theme hook or between-posts placements; Ad Spot blocks, shortcodes
+  and widgets stay) or **No ads** (no ad spots at all, and none mixed into content source lists,
+  which still show). It applies when that post is the page being viewed, and `/serve` also
+  refuses ads for a "No ads" page. Stored in `_adn_ads` (see `src/PostAds.php`).
 - **Sizes.** Standard IAB units (leaderboard 728×90, medium rectangle 300×250, half page 300×600,
   ...), plus **custom sizes** the admin adds under **Ads → Settings → Sizes** (name, width,
   height and type). The admin chooses which sizes the site uses; a new custom size starts on. Use a

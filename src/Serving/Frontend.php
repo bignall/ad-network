@@ -11,6 +11,7 @@ namespace AdNetwork\Serving;
 
 use AdNetwork\App;
 use AdNetwork\Placements;
+use AdNetwork\PostAds;
 use AdNetwork\Rest;
 use AdNetwork\Settings;
 
@@ -37,7 +38,7 @@ final class Frontend {
 			add_action(
 				(string) $placement['hook'],
 				static function () use ( $key ): void {
-					if ( self::active() ) {
+					if ( self::automatic() ) {
 						echo Slot::forPlacement( $key ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					}
 				},
@@ -104,7 +105,7 @@ final class Frontend {
 	public static function betweenPostsClassic( $post, $query = null ): void {
 		// Block themes render their Query Loop into a string, so anything echoed here would land at
 		// the top of the page; betweenPostsBlocks() handles them.
-		if ( wp_is_block_theme() || ! $query instanceof \WP_Query || ! $query->is_main_query() || ! $query->in_the_loop || is_admin() || ! self::active() || ! self::isListing() ) {
+		if ( wp_is_block_theme() || ! $query instanceof \WP_Query || ! $query->is_main_query() || ! $query->in_the_loop || is_admin() || ! self::automatic() || ! self::isListing() ) {
 			return;
 		}
 		$id    = spl_object_id( $query );
@@ -118,7 +119,7 @@ final class Frontend {
 	 * own list item so grid layouts keep working.
 	 */
 	public static function betweenPostsBlocks( string $html ): string {
-		if ( ! self::active() || ! self::isListing() || ! self::betweenPlacements() ) {
+		if ( ! self::automatic() || ! self::isListing() || ! self::betweenPlacements() ) {
 			return $html;
 		}
 		$parts = preg_split( '/(?=<li\b[^>]*\bclass="[^"]*\bwp-block-post\b)/', $html );
@@ -136,8 +137,15 @@ final class Frontend {
 		return $out;
 	}
 
+	/** Whether automatic placements (header, footer, in content, theme hooks) appear on this page. */
+	public static function automatic(): bool {
+		return self::active() && PostAds::allowsAutomatic( PostAds::current() );
+	}
+
 	/** Whether ads should appear on the current request at all. */
 	public static function active(): bool {
+		// A post's "No ads" setting is applied where ad spots are made (Slot::markup), so content
+		// source lists still show on it.
 		$active = ! is_admin() && ! is_feed() && ! is_robots() && ! is_trackback() && ! is_404() && ! is_customize_preview();
 		/**
 		 * Filter whether this page shows ads.
@@ -179,13 +187,13 @@ final class Frontend {
 	}
 
 	public static function header(): void {
-		if ( self::active() ) {
+		if ( self::automatic() ) {
 			echo Slot::forPlacement( 'header' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 	}
 
 	public static function footer(): void {
-		if ( self::active() ) {
+		if ( self::automatic() ) {
 			echo Slot::forPlacement( 'footer' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 	}
@@ -195,13 +203,10 @@ final class Frontend {
 	 * and custom placements before the content, after it, or after their paragraph.
 	 */
 	public static function inContent( string $content ): string {
-		if ( ! self::active() || ! is_singular() || ! in_the_loop() || ! is_main_query() ) {
+		if ( ! self::automatic() || ! is_singular() || ! in_the_loop() || ! is_main_query() ) {
 			return $content;
 		}
 		if ( ! in_array( get_post_type(), (array) Settings::get( 'content_types' ), true ) ) {
-			return $content;
-		}
-		if ( get_post_meta( (int) get_the_ID(), '_adn_hide_ads', true ) ) {
 			return $content;
 		}
 
