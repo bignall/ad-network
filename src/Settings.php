@@ -51,6 +51,11 @@ final class Settings {
 			'remove_data'       => 0,
 			'advertiser_roles'  => array(),
 			'review_email'      => '',
+			// This site in another site's exchange (see Exchange\Partner).
+			'exchange_hub'      => '',
+			'exchange_mix'      => 0,
+			'exchange_key'      => '', // Sent to the exchange when saved; never kept here.
+			'exchange_leave'    => 0,
 		);
 	}
 
@@ -149,6 +154,23 @@ final class Settings {
 		$roles                   = array_keys( Members::roleChoices() );
 		$out['advertiser_roles'] = array_values( array_intersect( array_map( 'strval', (array) ( $input['advertiser_roles'] ?? array() ) ), $roles ) );
 		$out['review_email']     = (string) sanitize_email( (string) ( $input['review_email'] ?? '' ) );
+
+		// Showing another site's exchange ads: join with a key, leave, and the share of spots.
+		$out['exchange_mix'] = max( 0, min( 100, (int) ( $input['exchange_mix'] ?? $current->get( 'exchange_mix' ) ) ) );
+		$out['exchange_hub'] = esc_url_raw( trim( (string) ( $input['exchange_hub'] ?? $current->get( 'exchange_hub' ) ) ) );
+		if ( ! empty( $input['exchange_leave'] ) ) {
+			Exchange\Partner::leave();
+		}
+		$key = trim( (string) ( $input['exchange_key'] ?? '' ) );
+		if ( '' !== $key ) {
+			$joined = Exchange\Partner::join( $out['exchange_hub'], $key );
+			if ( is_wp_error( $joined ) ) {
+				add_settings_error( self::OPTION, 'adn_exchange', $joined->get_error_message() );
+			} else {
+				/* translators: 1: this site's name in the exchange, 2: the exchange site's name */
+				add_settings_error( self::OPTION, 'adn_exchange', sprintf( __( 'Joined the exchange on %2$s as %1$s.', 'ad-network' ), $joined['name'], $joined['hub'] ), 'success' );
+			}
+		}
 
 		$out['content_types'] = array_values( array_filter( array_map( 'sanitize_key', (array) ( $input['content_types'] ?? array() ) ), 'post_type_exists' ) );
 		$out['label']         = sanitize_text_field( (string) ( $input['label'] ?? '' ) );

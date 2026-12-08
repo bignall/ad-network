@@ -32,7 +32,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 4.3 | Earning credits: activity, ads on members' posts, an allowance, gifts to everyone | Done (0.22.0), in Ad Network Credits since 0.25.0 |
 | 4.4 | Spending credits on ads: prices per view and click, budgets, pausing, emails | Done (0.23.0), in Ad Network Credits since 0.25.0 |
 | 4.5 | The exchange: members' websites show members' ads and earn a share | Done (0.24.0), in Ad Network Credits since 0.25.0 |
-| 4.6 | Credits and the exchange moved to the Ad Network Credits add-on; hooks for add-ons | **Done (0.25.0)** |
+| 4.6 | Credits and the exchange moved to the Ad Network Credits add-on; hooks for add-ons | Done (0.25.0) |
+| 4.7 | Showing ads from an exchange back in Ad Network, so partner sites need no add-on | **Done (0.26.0)** |
 | 5 | Buying credits and placements | Planned (in Ad Network Credits) |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
 
@@ -161,13 +162,34 @@ Members are people with an account on this site who run their own ads.
 
 ### Credits and the exchange
 
-Credits (0.21.0 to 0.23.0) and the exchange (0.24.0) moved to the **Ad Network Credits** add-on in
-0.25.0. With it, members earn credits, spend them to run their ads, and show each other's ads on
-their own websites. Without it, members' ads run free and nothing is charged.
+Credits (0.21.0 to 0.23.0) and running an exchange (0.24.0) moved to the **Ad Network Credits**
+add-on in 0.25.0. With it, members earn credits, spend them to run their ads, and a site can run an
+exchange that members' own websites take ads from. Without it, members' ads run free and nothing is
+charged.
 
 Upgrading deletes nothing: balances, history, budgets, partner sites and the settings stay in the
-database for the add-on, which uses the same names. Until it's active, administrators see a notice
-saying so.
+database for the add-on, which uses the same names. Until it's active, administrators of a site
+that used them see a notice saying so.
+
+## Showing ads from an exchange
+
+A site can show ads from another site's exchange (one running Ad Network Credits) with Ad Network
+alone (0.26.0; in 0.25.0 this was part of the add-on). The site that runs the exchange counts the
+views and clicks, charges the advertisers and pays the partner's owner in credits there, so
+nothing about credits happens on the partner site.
+
+- **Joining:** the exchange site's owner (or a member there) adds this site under **Ads → Credits →
+  Your sites in the exchange** and gets a key. Here, under **Ads → Settings → Exchange**, enter the
+  exchange site's address and the key, and save. The key is sent once
+  (`POST /wp-json/adn/v1/exchange/join`, key in `X-ADN-Key`) and kept in the `adn_exchange_partner`
+  option with what the exchange answers.
+- **Which spots:** exchange ads fill spots this site has no ad for. Set **Exchange ads in N% of
+  spots** to give them that share of the other spots first; a spot either side leaves empty asks
+  the other. The exchange answers by size only (its categories aren't this site's); an "Any size"
+  spot takes an exchange ad of any size.
+- **How:** the exchange is the loader's remote ad server (`adnConfig.remote`). Its ads report
+  their views and clicks to the exchange. Nothing is counted or stored here.
+- **Leaving:** tick **Leave the exchange when I save**.
 
 ## Placing ads
 

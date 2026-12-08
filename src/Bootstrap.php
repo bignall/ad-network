@@ -70,6 +70,8 @@ final class Bootstrap {
 			// 0.25.0: credits and the exchange moved to the Ad Network Credits add-on. Their tables,
 			// options and meta stay for it; their settings are put aside for it to take.
 			->migration( '0.25.0', static fn () => CreditsMoved::carryOver() )
+			// 0.26.0: showing another site's exchange ads is Ad Network's again (the add-on runs exchanges).
+			->migration( '0.26.0', static fn () => Exchange\Partner::takeBack() )
 			// Connected sites' ads are synced every 15 minutes (nothing to do without connections).
 			->cronSchedule( Sharing\Connections::SCHEDULE, Sharing\Connections::INTERVAL, 'Every 15 minutes (Ad Network)' )
 			->cron( Sharing\Connections::HOOK, Sharing\Connections::SCHEDULE );
