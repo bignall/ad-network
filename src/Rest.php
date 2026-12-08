@@ -148,8 +148,15 @@ final class Rest {
 		// A page set to "No ads" in its Ads box gets none, even in lists picked again in the browser.
 		$no_ads   = $page > 0 && ! PostAds::allowsAny( PostAds::get( $page ) );
 		$ads      = self::targeted( self::running( Ads::servable(), time(), wp_timezone() ), Targeting::cleanContext( $request['context'] ), (string) $request['device'] );
-		// Members' ads that can't pay now (out of credits, budget spent) wait.
-		$ads      = Credits\Spending::affordable( $ads );
+		/**
+		 * Filter the ads this request can pick from, after scheduling and targeting. Add-ons use it to
+		 * hold some ads back (Ad Network Credits: members' ads that can't pay now).
+		 *
+		 * @since 0.25.0
+		 * @param list<array<string, mixed>> $ads     Servable ads.
+		 * @param WP_REST_Request            $request The request.
+		 */
+		$ads      = array_values( (array) apply_filters( 'adn_servable_ads', $ads, $request ) );
 		$selector = new Selector( self::underCaps( $ads, Caps::views( $request['seen'] ) ) );
 		$used     = array_fill_keys( array_filter( array_map( 'absint', (array) $request['exclude'] ) ), true );
 		$out      = array();

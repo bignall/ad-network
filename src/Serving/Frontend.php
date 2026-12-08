@@ -167,11 +167,15 @@ final class Frontend {
 			'pageId'     => is_singular() ? get_queried_object_id() : 0,
 			'context'    => Targeting::context(), // For ads' targeting.
 		);
-		// In another site's exchange: where to ask for its ads.
-		$exchange = \AdNetwork\Exchange\Partner::config();
-		if ( $exchange ) {
-			$config['exchange'] = $exchange;
-		}
+		/**
+		 * Filter the loader's settings. An add-on can add a remote ad server for spots this site
+		 * has nothing for: `remote` => array( 'url' => …, 'params' => array(…), 'mix' => 0–100 ).
+		 * Ads it serves report their views and clicks to the endpoint they come with.
+		 *
+		 * @since 0.25.0
+		 * @param array<string, mixed> $config Loader settings.
+		 */
+		$config = (array) apply_filters( 'adn_frontend_config', $config );
 		// Logged-in pages are rarely cached, so the nonce is fresh; it lets the REST API know who's
 		// looking (so admins can be left out of the stats). Cached pages never include one.
 		if ( is_user_logged_in() ) {

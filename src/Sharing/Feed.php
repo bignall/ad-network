@@ -75,8 +75,13 @@ final class Feed {
 				),
 			)
 		);
-		// Not members' ads: they pay to run here, and showing them elsewhere is for the exchange.
-		$ids = array_values( array_filter( $ids, static fn ( $id ): bool => ! \AdNetwork\Credits\Spending::byMember( (int) $id ) ) );
+		/**
+		 * Filter which ads go into the sharing feed (Ad Network Credits leaves out members' ads).
+		 *
+		 * @since 0.25.0
+		 * @param list<int> $ids Ad IDs.
+		 */
+		$ids = array_values( array_map( 'intval', (array) apply_filters( 'adn_feed_ad_ids', array_map( 'intval', $ids ) ) ) );
 		update_meta_cache( 'post', $ids );
 		update_object_term_cache( $ids, Ads::POST_TYPE );
 

@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.24.0
+Stable tag: 0.25.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,8 +19,7 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Targeting: show an ad only on certain categories, tags, posts, pages or kinds of page, or never on them, and on phones, desktops or both.
 * Turn ads off on any post or page, or keep only the ad spots you placed there.
 * Members: people with the Advertiser role run their own ads from a simplified wp-admin, and every new ad and edit waits for your review.
-* Credits: every member has a balance and a full history. Members earn them for visits, comments, posts and ads seen on their posts, plus an allowance and gifts from you, and spend them on their ads per view and per click, with daily and total budgets. Call them whatever you like (points, coins...).
-* The exchange: members add their own websites, which show members' ads and earn a share of what the advertisers pay.
+* Credits and an ad exchange for members come with the Ad Network Credits add-on.
 * Place an ad spot anywhere with the Ad Spot block, the [adn_slot category="hero"] shortcode (works in Etch), a widget or a template tag.
 * A spot shows ads of any size from its category, or only one size with the space reserved so the page doesn't move.
 * Automatic header, footer, in-content and sidebar placements, with a separate size for phones.
@@ -31,6 +30,12 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.25.0 =
+* Credits and the exchange have moved to the new Ad Network Credits add-on, to keep Ad Network simple for sites that only run their own ads. Install the add-on to keep using them.
+* Nothing is deleted: balances, history, budgets, partner sites and their settings stay for the add-on, which picks them up when it's activated. Until then, a notice says so.
+* Without the add-on, members' ads run free, and are included in the ads feed shared with other sites again.
+* For developers: new hooks for add-ons (adn_servable_ads, adn_feed_ad_ids, adn_frontend_config), and the ad loader can take ads from a remote ad server for spots this site has nothing for.
 
 = 0.24.0 =
 * The exchange: run one under Ads → Settings → Exchange. Members add their own websites under Ads → Credits and get a key; their sites join with it and show members' ads, earning a share (70% by default) of what the advertisers pay.
