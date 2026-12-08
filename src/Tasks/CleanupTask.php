@@ -32,5 +32,8 @@ final class CleanupTask extends AbstractTask {
 		delete_post_meta_by_key( \AdNetwork\Sharing\Importer::META_HASH );
 		delete_post_meta_by_key( \AdNetwork\Sharing\Importer::META_CONNECTION );
 		delete_post_meta_by_key( \AdNetwork\Sharing\Importer::META_IMAGE );
+		// Credits' own data belongs to the Ad Network Credits add-on; only what Ad Network kept for it goes.
+		delete_option( \AdNetwork\CreditsMoved::CARRYOVER );
+		delete_option( \AdNetwork\CreditsMoved::NOTICE );
 	}
 }

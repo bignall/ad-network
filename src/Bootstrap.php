@@ -56,12 +56,6 @@ final class Bootstrap {
 			->postTypes( Ads::POST_TYPE )
 			->taxonomies( Ads::TAXONOMY )
 			->task( new Tasks\CleanupTask() )
-			// 0.21.0: members' credits.
-			->tables( Credits\Ledger::table() )
-			// 0.24.0: partner sites in this site's exchange.
-			->tables( Exchange\Sites::table() )
-			// 0.22.0: ad earnings and the allowance.
-			->cron( Credits\Earning::HOOK, 'hourly' )
 			// 0.20.0: members who run their own ads (see Members).
 			->role(
 				Members::ROLE,
@@ -73,6 +67,9 @@ final class Bootstrap {
 			)
 			// 0.13.0: ads can have several sizes; existing ads become one-size ads.
 			->migration( '0.13.0', static fn () => Ads::convertSingleSize() )
+			// 0.25.0: credits and the exchange moved to the Ad Network Credits add-on. Their tables,
+			// options and meta stay for it; their settings are put aside for it to take.
+			->migration( '0.25.0', static fn () => CreditsMoved::carryOver() )
 			// Connected sites' ads are synced every 15 minutes (nothing to do without connections).
 			->cronSchedule( Sharing\Connections::SCHEDULE, Sharing\Connections::INTERVAL, 'Every 15 minutes (Ad Network)' )
 			->cron( Sharing\Connections::HOOK, Sharing\Connections::SCHEDULE );

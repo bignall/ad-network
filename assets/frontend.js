@@ -113,7 +113,7 @@
 		}
 	}
 
-	/** Views and clicks go to whoever served the ad: this site, or the exchange. */
+	/** Views and clicks go to whoever served the ad: this site, or a remote ad server. */
 	function report( token, event, endpoint ) {
 		if ( ! token ) {
 			return;
@@ -340,7 +340,7 @@
 		slot.adnToken = ad.token;
 		slot.adnEndpoint = ad.endpoint || '';
 		if ( ad.endpoint ) {
-			slot.setAttribute( 'data-adn-exchange', '' );
+			slot.setAttribute( 'data-adn-remote', '' );
 		}
 		slot.adnCap = parseInt( ad.cap, 10 ) || 0;
 		slot.adnSize = ad.size || '';
@@ -433,40 +433,52 @@
 		}
 
 		// Ads already on the page, so a later request doesn't repeat them: this site's and the
-		// exchange's are numbered apart.
-		function shownAds( fromExchange ) {
+		// remote server's are numbered apart.
+		function shownAds( fromRemote ) {
 			return Array.prototype.filter.call( document.querySelectorAll( '.adn-slot[data-adn-ad]' ), function ( slot ) {
-				return slot.hasAttribute( 'data-adn-exchange' ) === fromExchange;
+				return slot.hasAttribute( 'data-adn-remote' ) === fromRemote;
 			} ).map( function ( slot ) {
 				return parseInt( slot.getAttribute( 'data-adn-ad' ), 10 ) || 0;
 			} ).filter( Boolean );
 		}
 
 		var device = mobile ? 'mobile' : 'desktop';
-		var exchange = config.exchange && config.exchange.endpoint ? config.exchange : null;
+		// A remote ad server (an add-on adds it with the adn_frontend_config filter): its `url` takes
+		// the same spots, `params` go along with every request, and `mix` is the share of spots it
+		// is asked first.
+		var remote = config.remote && config.remote.url ? config.remote : null;
 
 		function askHere( list ) {
 			return list.length ? post( '/serve', { page: config.pageId || 0, slots: list, exclude: shownAds( false ), seen: seenForRequest(), context: config.context || {}, device: device }, true ) : Promise.resolve( { ads: {} } );
 		}
 
-		// The exchange answers spots by size only: its categories aren't this site's.
-		function askExchange( list ) {
-			if ( ! exchange || ! list.length ) {
+		function remoteBody( body ) {
+			var params = remote.params || {};
+			Object.keys( params ).forEach( function ( key ) {
+				if ( ! ( key in body ) ) {
+					body[ key ] = params[ key ];
+				}
+			} );
+			return body;
+		}
+
+		// The remote server answers spots by size only: its categories aren't this site's.
+		function askRemote( list ) {
+			if ( ! remote || ! list.length ) {
 				return Promise.resolve( { ads: {} } );
 			}
-			return fetch( exchange.endpoint + '/exchange/serve', {
+			return fetch( remote.url, {
 				method: 'POST',
 				credentials: 'omit',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify( {
-					site: exchange.site,
+				body: JSON.stringify( remoteBody( {
 					slots: list.map( function ( item ) {
 						return { id: item.id, size: item.size };
 					} ),
 					exclude: shownAds( true ),
 					seen: seenForRequest(),
 					device: device,
-				} ),
+				} ) ),
 			} ).then( function ( res ) {
 				return res.ok ? res.json() : { ads: {} };
 			} ).catch( function () {
@@ -474,9 +486,9 @@
 			} );
 		}
 
-		// A share of ad spots asks the exchange first; the rest ask this site. Either way, a spot
+		// A share of ad spots asks the remote server first; the rest ask this site. Either way, a spot
 		// left empty asks the other one.
-		var mix = exchange ? Math.max( 0, Math.min( 100, parseInt( exchange.mix, 10 ) || 0 ) ) : 0;
+		var mix = remote ? Math.max( 0, Math.min( 100, parseInt( remote.mix, 10 ) || 0 ) ) : 0;
 		var here = [];
 		var there = [];
 		request.forEach( function ( item ) {
@@ -497,10 +509,10 @@
 			} );
 		}
 
-		return Promise.all( [ askHere( here ), askExchange( there ) ] )
+		return Promise.all( [ askHere( here ), askRemote( there ) ] )
 			.then( function ( answers ) {
 				var ads = merge( merge( {}, answers[ 0 ] ), answers[ 1 ] );
-				return Promise.all( [ askExchange( missing( here, ads ) ), askHere( missing( there, ads ) ) ] ).then( function ( more ) {
+				return Promise.all( [ askRemote( missing( here, ads ) ), askHere( missing( there, ads ) ) ] ).then( function ( more ) {
 					return merge( merge( ads, more[ 0 ] ), more[ 1 ] );
 				} );
 			} )

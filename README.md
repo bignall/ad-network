@@ -28,11 +28,12 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 3.5 | Targeting: categories and tags, posts and pages, kinds of page, phones or desktops | Done (0.18.0) |
 | 3.6 | Tabbed ad editor: sizes listed by size and version, state on each tab | Done (0.19.0) |
 | 4.1 | Member accounts (Advertiser role) and a review queue for new ads and edits | Done (0.20.0) |
-| 4.2 | Credit ledger: balances, history, giving and taking by hand | Done (0.21.0) |
-| 4.3 | Earning credits: activity, ads on members' posts, an allowance, gifts to everyone | Done (0.22.0) |
-| 4.4 | Spending credits on ads: prices per view and click, budgets, pausing, emails | Done (0.23.0) |
-| 4.5 | The exchange: members' websites show members' ads and earn a share | **Done (0.24.0)** |
-| 5 | Buying credits and placements | Planned |
+| 4.2 | Credit ledger: balances, history, giving and taking by hand | Done (0.21.0), in Ad Network Credits since 0.25.0 |
+| 4.3 | Earning credits: activity, ads on members' posts, an allowance, gifts to everyone | Done (0.22.0), in Ad Network Credits since 0.25.0 |
+| 4.4 | Spending credits on ads: prices per view and click, budgets, pausing, emails | Done (0.23.0), in Ad Network Credits since 0.25.0 |
+| 4.5 | The exchange: members' websites show members' ads and earn a share | Done (0.24.0), in Ad Network Credits since 0.25.0 |
+| 4.6 | Credits and the exchange moved to the Ad Network Credits add-on; hooks for add-ons | **Done (0.25.0)** |
+| 5 | Buying credits and placements | Planned (in Ad Network Credits) |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
 
 ## How it works
@@ -158,99 +159,15 @@ Members are people with an account on this site who run their own ads.
 - **Capabilities.** Ads have their own capabilities (`edit_adn_ads`, `publish_adn_ads`, ...),
   given at run time from what a user's roles already allow, so nothing is written to roles.
 
-### Credits
+### Credits and the exchange
 
-Members hold credits (0.21.0), earn them (0.22.0) and spend them on their ads (0.23.0).
+Credits (0.21.0 to 0.23.0) and the exchange (0.24.0) moved to the **Ad Network Credits** add-on in
+0.25.0. With it, members earn credits, spend them to run their ads, and show each other's ads on
+their own websites. Without it, members' ads run free and nothing is charged.
 
-- **The ledger.** Every change is a row in its own table (`{prefix}adn_ledger`): who, how much,
-  the balance after it, what kind of change, a note, who made it and when. Rows are never edited
-  or deleted, so the history always adds up. The latest balance is also kept in user meta
-  (`_adn_credits`) for showing it cheaply.
-- **Never below zero.** Taking more than a member has is refused. On **Ads → Credits** an
-  administrator can tick **Allow taking the balance below zero** to do it anyway; a negative
-  balance can then only go up. Credits don't expire.
-- **Ads → Credits** (administrators): give or take credits with a note the member sees, give
-  every member the same amount, every member's balance with a total, and the full history or one
-  member's. Automatic entries show "Automatic" as who made them.
-- **What members see.** Their balance in the admin bar (on the site too), a **Your credits** box
-  at the top of their Dashboard, and **Ads → Credits** with their balance and history.
-- **The name.** "Credits" unless renamed under **Ads → Settings → Credits** ("points", "coins"...),
-  with a word for one of them. Every screen uses the name.
-- **Earning from activity** (amounts under **Ads → Settings → Credits**; 0 turns one off). Only
-  members earn; editors and administrators don't.
-  - **Becoming a member:** once, when someone gets the Advertiser role or a ticked role.
-  - **Daily visit:** the first time a member is on the site or in wp-admin each day (site time).
-  - **Approved comment:** Pulse Question answers included. Taken back if the comment is
-    unapproved, marked spam, trashed or deleted.
-  - **Published post:** the first time a member's post is published. Taken back if it's trashed.
-  - **Daily limit:** the most visits, comments and posts together can earn one member in a day.
-  - Taking back never takes a balance below zero.
-- **Earning from ads on their posts** (needs tracking). An amount per 1,000 views and per click of
-  ads on posts a member wrote, added up every hour (`adn_credits_hourly`) into one entry per
-  member, with fractions of a credit carried over. Views by the post's author, and of the author's
-  own ads, don't count. Counting starts when the setting is first used, not from old views.
-- **Allowance.** Every member gets an amount every day, week, month, year or number of days, at
-  the start of each period (midnight; the first day of the week; the 1st; 1 January). The first
-  payment is at the start of the next period after the allowance is set or changed; a missed one
-  is paid once. The settings show the next payment.
-- **Give to everyone.** On **Ads → Credits**, give every member the same amount with one note.
-- **Spending.** Members' ads pay a site-wide price per 1,000 views and per click (**Ads → Settings →
-  Credits**). Ads by editors and administrators are free; with both prices at 0 members' ads are
-  free too.
-  - **Counting:** each view or click adds its price, in thousandths of a credit, to what the ad and
-    the member owe (single SQL updates, so busy pages lose none).
-  - **Billing:** every hour, each ad's whole credits owed become one ledger entry ("“Spring sale”:
-    1,240 views, 3 clicks"), fractions carried over. A charge never takes a balance below zero;
-    what can't be paid is let go.
-  - **Pausing:** an ad isn't served while its member has nothing left (balance less what's owed),
-    while it has spent its daily budget (until midnight) or its total budget, or, with prices set,
-    while tracking is off ("Waiting for tracking"). It's checked every time ads are picked, so
-    pausing and starting again are immediate. The Ads list shows why an ad is paused.
-  - **Budgets:** members set a daily and a total budget per ad under **Ads → Credits → Ads and
-    budgets** (administrators can for any member). Budgets aren't reviewed and apply at once.
-  - **Emails:** once when a member's balance falls below the warning level, and once when their
-    ads pause for lack of credits; each can come again after the balance goes back up.
-  - **Sharing:** members' ads are left out of the ads feed shared with other sites.
-- **For developers.** Add an entry from your own code:
-
-  ```php
-  use AdNetwork\Credits\Ledger;
-
-  $id = Ledger::record( $user_id, 25, 'my_bonus', 'Welcome bonus' ); // WP_Error if refused.
-  $balance = Ledger::balance( $user_id );
-  ```
-
-  Name your kind with the `adn_ledger_kinds` filter, and react to new entries with the
-  `adn_ledger_recorded` action.
-
-## The exchange
-
-A site can run an exchange (0.24.0): members' own websites show members' ads and earn a share of
-what the advertisers pay. The site that runs it is the **hub**; members' websites are **partners**.
-
-- **On the hub:** **Ads → Settings → Exchange → Run an exchange on this site**, and the share
-  partners earn (70% by default). It needs tracking: the hub counts every view and click itself.
-- **Adding a website:** a member adds it under **Ads → Credits → Your sites in the exchange** and
-  gets a key, shown once (only a hash is kept). Administrators can add and remove members' sites
-  from the member's page there.
-- **Joining:** on the partner site (Ad Network 0.24.0 or later), **Ads → Settings → Exchange**:
-  the hub's address and the key. Saving sends the key to the hub once
-  (`POST /wp-json/adn/v1/exchange/join`, key in `X-ADN-Key`); the hub checks it and that the
-  partner's address matches the one the key was made for.
-- **Which ads:** members' ads marked **Also show** under Ads → Credits → Ads and budgets. They pay
-  the same prices on partner sites, from the same budgets, and pause the same way. Not shown on
-  partners: a site owner's own ads (on their own site), HTML ads with third-party code, and ads
-  limited by "Only show on" targeting (that's about the hub's pages; phones-or-desktops still
-  applies). Ads by editors and administrators aren't in the exchange.
-- **Showing:** the partner's loader asks the hub (`POST /wp-json/adn/v1/exchange/serve`, by size
-  only) for spots the partner has no ad for, and, with **Exchange ads in N% of spots**, for that
-  share of spots first; a spot either side leaves empty asks the other. The hub only answers
-  browsers on the partner's own address (their `Origin`), records each serve as placement `x:{site}`,
-  and the ad reports its view and click to the hub. Partners count and store nothing.
-- **Paying:** each view or click of an exchange ad charges the advertiser as usual and adds the
-  partner's share (in thousandths of a credit, rounded down) to what its site is owed. Every hour
-  each site's whole credits become one entry in its member's history ("My blog: 1,240 views, 3
-  clicks"), fractions carried over. Removing a site pays what it's owed first.
+Upgrading deletes nothing: balances, history, budgets, partner sites and the settings stay in the
+database for the add-on, which uses the same names. Until it's active, administrators see a notice
+saying so.
 
 ## Placing ads
 
@@ -552,5 +469,7 @@ GitHub release with it attached. Notes come from `release-notes/<tag>.md`.
 | `adn_ad_html` | filter | Change an ad's markup before it is served (`$html, $ad_id, $size, $version`) |
 | `adn_share_allow_local` | filter | Allow importing from addresses on private networks (on for local/development sites) |
 | `adn_event_recorded` | action | A new view or click was recorded (`$ad_id, $event, $serve_id`) |
-| `adn_ledger_kinds` | filter | Labels of credit ledger entry kinds (`kind => label`) |
-| `adn_ledger_recorded` | action | A credit ledger entry was saved (`$row`: id, user_id, amount, balance, kind, ref_id, note, by_user, created_at) |
+| `adn_servable_ads` | filter | The ads a request can pick from, after scheduling and targeting (`$ads, $request`). Since 0.25.0 |
+| `adn_feed_ad_ids` | filter | The ads that go into the sharing feed (`$ids`). Since 0.25.0 |
+| `adn_frontend_config` | filter | The loader's settings (`window.adnConfig`). Add `remote` (`url`, `params`, `mix`) for a remote ad server that fills spots this site has nothing for, or a share of all spots. Since 0.25.0 |
+| `adn_ready` | action | Ad Network has started (add-ons start from here) |
