@@ -4,6 +4,10 @@ Status: built, 2026-12-07 (Ad Network 0.25.0 and Ad Network Credits 1.0.0). Deci
 is called **Ad Network Credits** (slug `ad-network-credits`), members and review stay in Ad
 Network, the add-on has its own settings page, and members' ads run free without it.
 
+**Update, 0.26.0 / add-on 1.1.0:** showing ads from an exchange (the partner side: joining, leaving,
+the share of spots) moved back into Ad Network, so partner sites need no add-on. The add-on only
+runs exchanges.
+
 Where the build differs from the first draft, this file has been updated: there is one remote ad
 server in the loader (`remote`), not a list, and no `adn_settings_tabs` hook, because the add-on
 has its own page.

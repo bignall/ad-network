@@ -12,6 +12,7 @@ namespace AdNetwork\Admin;
 
 use AdNetwork\Ads;
 use AdNetwork\App;
+use AdNetwork\Exchange;
 use AdNetwork\Features;
 use AdNetwork\Members;
 use AdNetwork\Placements;
@@ -49,7 +50,8 @@ final class SettingsPage {
 			->tab( 'adn-general', __( 'General', 'ad-network' ), array( self::class, 'generalTab' ) )
 			->tab( 'adn-placements', __( 'Placements', 'ad-network' ), array( self::class, 'placementsTab' ) )
 			->tab( 'adn-sizes', __( 'Sizes', 'ad-network' ), array( self::class, 'sizesTab' ) )
-			->tab( 'adn-members', __( 'Members', 'ad-network' ), array( self::class, 'membersTab' ) );
+			->tab( 'adn-members', __( 'Members', 'ad-network' ), array( self::class, 'membersTab' ) )
+			->tab( 'adn-exchange', __( 'Exchange', 'ad-network' ), array( self::class, 'exchangeTab' ) );
 
 		if ( Features::on( Features::TRACKING ) ) {
 			$page->tab( 'adn-tracking', __( 'Tracking', 'ad-network' ), array( self::class, 'trackingTab' ) );
@@ -123,6 +125,48 @@ final class SettingsPage {
 			placeholder: (string) get_option( 'admin_email' ),
 			type: 'email'
 		);
+	}
+
+	/** Exchange: show ads from another site's exchange. */
+	public static function exchangeTab( Fields $f ): void {
+		$f->heading(
+			__( 'Show ads from another site\'s exchange', 'ad-network' ),
+			__( 'If you\'re a member of a site that runs an exchange, add this site there under Ads → Credits to get a key, then enter it here. This site shows the exchange\'s ads in spots it has no ad for, and what it earns goes to your balance on that site. Nothing else is needed here: the exchange counts the views and clicks.', 'ad-network' )
+		);
+		$joined = Exchange\Partner::joined();
+		if ( $joined ) {
+			$f->html(
+				__( 'Joined', 'ad-network' ),
+				static function () use ( $joined ): void {
+					echo '<p>' . wp_kses(
+						sprintf(
+							/* translators: 1: link to the exchange site, 2: this site's name there */
+							__( 'This site is in the exchange on %1$s as <strong>%2$s</strong>.', 'ad-network' ),
+							'<a href="' . esc_url( (string) $joined['hubUrl'] ) . '">' . esc_html( '' !== (string) $joined['hub'] ? (string) $joined['hub'] : (string) $joined['hubUrl'] ) . '</a>',
+							esc_html( (string) $joined['name'] )
+						),
+						array(
+							'a'      => array( 'href' => true ),
+							'strong' => array(),
+						)
+					) . '</p>';
+				}
+			);
+			$f->number(
+				'exchange_mix',
+				__( 'Exchange ads in', 'ad-network' ),
+				__( 'Exchange ads always fill spots this site has no ad for. Set a share to also give them that share of the other spots. 0 for only empty spots.', 'ad-network' ),
+				0,
+				100,
+				1,
+				'',
+				__( '% of spots', 'ad-network' )
+			);
+			$f->checkbox( 'exchange_leave', __( 'Leave', 'ad-network' ), __( 'Leave the exchange when I save', 'ad-network' ) );
+		} else {
+			$f->text( 'exchange_hub', __( 'Exchange site', 'ad-network' ), __( 'The address of the site that runs the exchange.', 'ad-network' ), 'https://', 'regular-text', 'url' );
+			$f->text( 'exchange_key', __( 'Key', 'ad-network' ), __( 'From Ads → Credits → Your sites in the exchange, on the exchange site. Saving joins.', 'ad-network' ), 'adnx_…', 'regular-text', 'text', true );
+		}
 	}
 
 	public static function generalTab( Fields $f ): void {

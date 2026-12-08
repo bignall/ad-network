@@ -167,6 +167,11 @@ final class Frontend {
 			'pageId'     => is_singular() ? get_queried_object_id() : 0,
 			'context'    => Targeting::context(), // For ads' targeting.
 		);
+		// In another site's exchange: it's the loader's remote ad server.
+		$remote = \AdNetwork\Exchange\Partner::remote();
+		if ( $remote ) {
+			$config['remote'] = $remote;
+		}
 		/**
 		 * Filter the loader's settings. An add-on can add a remote ad server for spots this site
 		 * has nothing for: `remote` => array( 'url' => …, 'params' => array(…), 'mix' => 0–100 ).

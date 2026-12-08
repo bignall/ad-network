@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.25.0
+Stable tag: 0.26.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,7 +19,8 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Targeting: show an ad only on certain categories, tags, posts, pages or kinds of page, or never on them, and on phones, desktops or both.
 * Turn ads off on any post or page, or keep only the ad spots you placed there.
 * Members: people with the Advertiser role run their own ads from a simplified wp-admin, and every new ad and edit waits for your review.
-* Credits and an ad exchange for members come with the Ad Network Credits add-on.
+* Show ads from another site's ad exchange in the spots you have no ad for, or a share of all spots.
+* Credits for members, and running an ad exchange, come with the Ad Network Credits add-on.
 * Place an ad spot anywhere with the Ad Spot block, the [adn_slot category="hero"] shortcode (works in Etch), a widget or a template tag.
 * A spot shows ads of any size from its category, or only one size with the space reserved so the page doesn't move.
 * Automatic header, footer, in-content and sidebar placements, with a separate size for phones.
@@ -30,6 +31,10 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.26.0 =
+* Show ads from an exchange with Ad Network alone: join under Ads → Settings → Exchange. In 0.25.0 this needed the Ad Network Credits add-on; now only the site running the exchange needs it. Sites that joined stay joined, and their settings come back from the add-on.
+* "Any size" ad spots get exchange ads too (with Ad Network Credits 1.1.0 on the exchange site).
 
 = 0.25.0 =
 * Credits and the exchange have moved to the new Ad Network Credits add-on, to keep Ad Network simple for sites that only run their own ads. Install the add-on to keep using them.

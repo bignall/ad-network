@@ -46,8 +46,6 @@ final class CreditsMoved {
 		'low_balance'      => 0,
 		'exchange_on'      => 0,
 		'exchange_share'   => 70,
-		'exchange_mix'     => 0,
-		'exchange_hub'     => '',
 	);
 
 	public static function init(): void {
@@ -83,8 +81,8 @@ final class CreditsMoved {
 	}
 
 	/**
-	 * Whether the site used credits or the exchange: a setting changed from its default, a partner
-	 * site joined, or anything in the ledger.
+	 * Whether the site used credits or ran an exchange: a setting changed from its default, or
+	 * anything in the ledger. (Showing another site's exchange ads stays in Ad Network.)
 	 *
 	 * @param array<string, mixed> $moved Moved settings.
 	 */
@@ -93,9 +91,6 @@ final class CreditsMoved {
 			if ( (string) $value !== (string) self::KEYS[ $key ] ) {
 				return true;
 			}
-		}
-		if ( get_option( 'adn_exchange_partner' ) ) {
-			return true;
 		}
 		global $wpdb;
 		$table = $wpdb->prefix . 'adn_ledger';
