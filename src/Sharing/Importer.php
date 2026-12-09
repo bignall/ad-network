@@ -1,6 +1,7 @@
 <?php
 /**
- * Import ads from another site: from a file it exported, or straight from its feed with a key.
+ * Import ads from another site: from a file it exported, or straight from its feed with a key
+ * (fetched with Sync::client()).
  *
  * Importing again updates the ads that came from the same place (matched by the uid each ad
  * carries) instead of adding copies. Images are copied into this site's media library. Missing
@@ -33,9 +34,6 @@ final class Importer {
 	public const META_HASH       = '_adn_import_hash';
 	public const META_CONNECTION = '_adn_connection';
 
-	/** Seconds to wait for another site. */
-	private const TIMEOUT = 20;
-
 	/** Largest feed or file accepted, in bytes. */
 	public const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -56,69 +54,11 @@ final class Importer {
 	}
 
 	/**
-	 * Fetch another site's feed.
-	 *
-	 * @return array<string, mixed>|\WP_Error
-	 */
-	public static function fetch( string $site, string $key ) {
-		$site = esc_url_raw( trim( $site ) );
-		if ( '' === $site || ! preg_match( '#^https?://#i', $site ) ) {
-			return new \WP_Error( 'adn_import_url', __( 'Enter the other site\'s address, starting with https://.', 'ad-network' ) );
-		}
-		$args = array(
-			'timeout'             => self::TIMEOUT,
-			'headers'             => array(
-				'X-ADN-Key' => trim( $key ),
-				'Accept'    => 'application/json',
-			),
-			'limit_response_size' => self::MAX_BYTES,
-		);
-		$response = null;
-		// Pretty permalinks first, then the form that works without them.
-		foreach ( self::feedUrls( $site ) as $url ) {
-			$response = self::get( $url, $args );
-			if ( is_wp_error( $response ) ) {
-				return new \WP_Error( 'adn_import_http', sprintf( /* translators: %s: error message */ __( 'Couldn\'t reach the other site: %s', 'ad-network' ), $response->get_error_message() ) );
-			}
-			if ( 404 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-				break;
-			}
-		}
-		$code = (int) wp_remote_retrieve_response_code( $response );
-		if ( 401 === $code || 403 === $code ) {
-			return new \WP_Error( 'adn_import_key', __( 'The other site didn\'t accept the key. Check it under Ads → Share & import on that site.', 'ad-network' ) );
-		}
-		if ( 200 !== $code ) {
-			return new \WP_Error(
-				'adn_import_http',
-				404 === $code
-					? __( 'The other site doesn\'t share ads. It needs Ad Network 0.11.0 or later.', 'ad-network' )
-					/* translators: %d: HTTP status code */
-					: sprintf( __( 'The other site answered with an error (%d).', 'ad-network' ), $code )
-			);
-		}
-		return self::parse( (string) wp_remote_retrieve_body( $response ) );
-	}
-
-	/**
-	 * Where a site's feed may be.
-	 *
-	 * @return list<string>
-	 */
-	public static function feedUrls( string $site ): array {
-		$base = rtrim( $site, '/' );
-		return array(
-			$base . '/wp-json/adn/v1/feed',
-			$base . '/?rest_route=/adn/v1/feed',
-		);
-	}
-
-	/**
 	 * Import a feed.
 	 *
 	 * Ads that come from this site (its own ads, shared back) are left out.
 	 *
-	 * @param array<string, mixed> $feed    From parse() or fetch().
+	 * @param array<string, mixed> $feed    From parse() or Sync::client()->fetch().
 	 * @param array<string, mixed> $options publish (bool): publish new ads (else drafts).
 	 *                                      connection (string): the connected site they're synced from.
 	 *                                      categories (list<string>|null): only ads in these categories,
@@ -452,7 +392,7 @@ final class Importer {
 				return new \WP_Error( 'adn_import_image', __( 'Couldn\'t save its image.', 'ad-network' ) );
 			}
 		} else {
-			$tmp = self::download( $image['url'] );
+			$tmp = Sync::http()->download( $image['url'] );
 			if ( is_wp_error( $tmp ) ) {
 				return new \WP_Error( 'adn_import_image', sprintf( /* translators: %s: error message */ __( 'Couldn\'t copy its image: %s', 'ad-network' ), $tmp->get_error_message() ) );
 			}
@@ -480,49 +420,5 @@ final class Importer {
 			update_post_meta( (int) $id, '_wp_attachment_image_alt', $image['alt'] );
 		}
 		return (int) $id;
-	}
-
-	/**
-	 * Download a file to a temporary path.
-	 *
-	 * @return string|\WP_Error
-	 */
-	private static function download( string $url ) {
-		$tmp = wp_tempnam( $url );
-		if ( ! $tmp ) {
-			return new \WP_Error( 'adn_import_tmp', __( 'No temporary folder.', 'ad-network' ) );
-		}
-		$response = self::get(
-			$url,
-			array(
-				'timeout'             => self::TIMEOUT,
-				'stream'              => true,
-				'filename'            => $tmp,
-				'limit_response_size' => self::MAX_BYTES,
-			)
-		);
-		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-			wp_delete_file( $tmp );
-			return is_wp_error( $response ) ? $response : new \WP_Error( 'adn_import_http', (string) wp_remote_retrieve_response_code( $response ) );
-		}
-		return $tmp;
-	}
-
-	/**
-	 * GET from another site. Addresses on private networks are refused, except on a local or
-	 * development site (two local test sites), or when the adn_share_allow_local filter says so.
-	 *
-	 * @param array<string, mixed> $args Request args.
-	 * @return array<string, mixed>|\WP_Error
-	 */
-	private static function get( string $url, array $args ) {
-		/**
-		 * Allow fetching ads from addresses on private networks (another site on the same server
-		 * or network). On by default on local and development sites.
-		 *
-		 * @param bool $allow
-		 */
-		$local = (bool) apply_filters( 'adn_share_allow_local', in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) );
-		return $local ? wp_remote_get( $url, $args ) : wp_safe_remote_get( $url, $args );
 	}
 }

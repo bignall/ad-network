@@ -5,11 +5,11 @@
 	"license": "GPL-2.0-or-later",
 	"require": {
 		"php": ">=8.1",
-		"bignall/wp-foundation": "^0.1.11"
+		"bignall/wp-foundation": "^0.1.11",
+		"bignall/wp-site-sync": "^0.1"
 	},
 	"require-dev": {
 		"brain/monkey": "^2.6",
-		"brianhenryie/strauss": "^0.19",
 		"phpunit/phpunit": "^9.6"
 	},
 	"autoload": {
@@ -28,14 +28,16 @@
 			"namespace_prefix": "AdNetwork\\Vendor\\",
 			"classmap_prefix": "AdNetwork_Vendor_",
 			"packages": [
-				"bignall/wp-foundation"
+				"bignall/wp-foundation",
+				"bignall/wp-site-sync"
 			],
 			"delete_vendor_packages": true
 		}
 	},
 	"scripts": {
 		"prefix-namespaces": [
-			"strauss",
+			"@composer --working-dir=tools/strauss install --no-interaction --no-progress",
+			"@php tools/strauss/strauss.php",
 			"@composer dump-autoload"
 		],
 		"post-install-cmd": [

@@ -33,7 +33,8 @@ Higher-rated ads come up more often. Built on [WP Foundation](https://github.com
 | 4.4 | Spending credits on ads: prices per view and click, budgets, pausing, emails | Done (0.23.0), in Ad Network Credits since 0.25.0 |
 | 4.5 | The exchange: members' websites show members' ads and earn a share | Done (0.24.0), in Ad Network Credits since 0.25.0 |
 | 4.6 | Credits and the exchange moved to the Ad Network Credits add-on; hooks for add-ons | Done (0.25.0) |
-| 4.7 | Showing ads from an exchange back in Ad Network, so partner sites need no add-on | **Done (0.26.0)** |
+| 4.7 | Showing ads from an exchange back in Ad Network, so partner sites need no add-on | Done (0.26.0) |
+| 4.8 | Sharing built on [WP Site Sync](https://github.com/bignall/wp-site-sync), shared with other plugins | **Done (0.26.1)** |
 | 5 | Buying credits and placements | Planned (in Ad Network Credits) |
 | 6 | Native Etch element (once Etch offers an API for plugins), A/B comparison | Planned |
 
@@ -360,7 +361,7 @@ shows the same kind of pick as a plain list of links (`post_type` and `category`
 
 ## Sharing ads between sites
 
-**Ads → Share & import** (administrators), built on WP Foundation's settings page: a **Share** tab and an **Import** tab. Connected sites are saved in its option, `adn_share`.
+**Ads → Share & import** (administrators), built on WP Foundation's settings page: a **Share** tab and an **Import** tab. Keys, the feed, connected sites and their syncing come from [WP Site Sync](https://github.com/bignall/wp-site-sync) (see `src/Sharing/Sync.php`). Connected sites are saved in its option, `adn_share`.
 
 - **Share.** Make a key for each site you share with (it's shown once; only a hash is kept) and
   give that site your address and the key. **Revoke** stops one site without touching the others;

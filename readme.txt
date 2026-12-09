@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.26.0
+Stable tag: 0.26.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,6 +31,9 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.26.1 =
+* Sharing keys, the ads feed and connected sites now use the WP Site Sync library, shared with other plugins. Nothing changes for you: existing keys and connected sites keep working.
 
 = 0.26.0 =
 * Show ads from an exchange with Ad Network alone: join under Ads → Settings → Exchange. In 0.25.0 this needed the Ad Network Credits add-on; now only the site running the exchange needs it. Sites that joined stay joined, and their settings come back from the add-on.

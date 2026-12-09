@@ -36,13 +36,6 @@ final class ImporterTest extends TestCase {
 		$this->assertCount( 1, $ok['ads'] );
 	}
 
-	public function test_feed_addresses(): void {
-		$this->assertSame(
-			array( 'https://example.com/blog/wp-json/adn/v1/feed', 'https://example.com/blog/?rest_route=/adn/v1/feed' ),
-			Importer::feedUrls( 'https://example.com/blog/' )
-		);
-	}
-
 	public function test_image_ad_is_cleaned(): void {
 		$ad = Importer::clean(
 			array(

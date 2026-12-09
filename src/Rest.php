@@ -24,6 +24,7 @@ use AdNetwork\Sources\Sources;
 use AdNetwork\Tracking\Events;
 use AdNetwork\Tracking\Tokens;
 use AdNetwork\Tracking\Visitor;
+use AdNetwork\Vendor\Bignall\WPSiteSync\FeedRoute;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -103,16 +104,11 @@ final class Rest {
 		);
 
 		// This site's ads, for sites it shares them with (a key from Ads → Share & import).
-		register_rest_route(
-			self::NAMESPACE,
-			'/feed',
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( self::class, 'feed' ),
-				'permission_callback' => static fn ( WP_REST_Request $request ): bool|\WP_Error => Sharing\Keys::verify( Sharing\Keys::fromRequest( $request ) )
-					? true
-					: new \WP_Error( 'adn_bad_key', __( 'This site needs a valid sharing key to share its ads.', 'ad-network' ), array( 'status' => 401 ) ),
-			)
+		FeedRoute::register(
+			Sharing\Sync::channel(),
+			Sharing\Sync::keys(),
+			static fn (): array => Sharing\Feed::build(),
+			__( 'This site needs a valid sharing key to share its ads.', 'ad-network' )
 		);
 
 		if ( ! Features::on( Features::TRACKING ) ) {
@@ -281,12 +277,6 @@ final class Rest {
 			$out[] = $ad;
 		}
 		return $out;
-	}
-
-	public static function feed(): WP_REST_Response {
-		$response = new WP_REST_Response( Sharing\Feed::build() );
-		$response->header( 'Cache-Control', 'no-store, max-age=0' );
-		return $response;
 	}
 
 	public static function event( WP_REST_Request $request ): WP_REST_Response {

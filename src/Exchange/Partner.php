@@ -177,7 +177,6 @@ final class Partner {
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	private static function post( string $url, array $args ) {
-		$local = (bool) apply_filters( 'adn_share_allow_local', in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) );
-		return $local ? wp_remote_post( $url, $args ) : wp_safe_remote_post( $url, $args );
+		return \AdNetwork\Sharing\Sync::http()->post( $url, $args );
 	}
 }
