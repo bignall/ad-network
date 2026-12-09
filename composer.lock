@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d944691e6fe5d51f20922a1e8b659e83",
+    "content-hash": "1a5e77ed8cc1b225b30aa6d65df0c18a",
     "packages": [
         {
             "name": "bignall/wp-foundation",
@@ -69,11 +69,17 @@
         },
         {
             "name": "bignall/wp-site-sync",
-            "version": "0.1.0",
-            "dist": {
-                "type": "path",
-                "url": "../wp-site-sync",
+            "version": "v0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/bignall/wp-site-sync.git",
                 "reference": "5270d7dfc873e7c469b7dac0c1b4f2e620b85b3b"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/bignall/wp-site-sync/zipball/5270d7dfc873e7c469b7dac0c1b4f2e620b85b3b",
+                "reference": "5270d7dfc873e7c469b7dac0c1b4f2e620b85b3b",
+                "shasum": ""
             },
             "require": {
                 "bignall/wp-foundation": "^0.1.11",
@@ -94,25 +100,7 @@
                     "Bignall\\WPSiteSync\\": "src/"
                 }
             },
-            "autoload-dev": {
-                "psr-4": {
-                    "Bignall\\WPSiteSync\\Tests\\": "tests/"
-                }
-            },
-            "scripts": {
-                "test": [
-                    "phpunit"
-                ],
-                "lint": [
-                    "phpcs"
-                ],
-                "lint:fix": [
-                    "phpcbf"
-                ],
-                "analyse": [
-                    "phpstan analyse --memory-limit=1G"
-                ]
-            },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "GPL-2.0-or-later"
             ],
@@ -130,10 +118,11 @@
                 "sync",
                 "wordpress"
             ],
-            "transport-options": {
-                "symlink": false,
-                "relative": true
-            }
+            "support": {
+                "issues": "https://github.com/bignall/wp-site-sync/issues",
+                "source": "https://github.com/bignall/wp-site-sync/tree/v0.1.0"
+            },
+            "time": "2026-12-09T17:37:26+00:00"
         }
     ],
     "packages-dev": [
