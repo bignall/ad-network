@@ -5,3 +5,4 @@
 /build/
 /dist/
 .phpunit.result.cache
+/tools/strauss/vendor/
