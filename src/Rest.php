@@ -7,8 +7,9 @@
  *                                "seen":{"23":[[3600,"leaderboard","c0"]]},   (views of capped ads: age in seconds, size, version; see Caps)
  *                                "context":{"kinds":["type:post"],"terms":[12,3],"post":42},"device":"mobile"}   (the page, for targeting)
  *   POST /wp-json/adn/v1/event   t={token}&e=view|click   (only with the tracking feature)
+ *   POST /wp-json/adn/v1/preview {"ad":12,"html":"…"}   (the ad editor's preview; for people who can edit the ad)
  *
- * Both are public: pages are cached for logged-out visitors, so there's no nonce to check. Event
+ * Serve and event are public: pages are cached for logged-out visitors, so there's no nonce to check. Event
  * reports are protected by the signed token handed out with each served ad instead.
  *
  * @package AdNetwork
@@ -103,6 +104,32 @@ final class Rest {
 			)
 		);
 
+		// The ad editor's preview of an HTML version, as it will look once saved.
+		register_rest_route(
+			self::NAMESPACE,
+			'/preview',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( self::class, 'preview' ),
+				'permission_callback' => static function ( WP_REST_Request $request ): bool {
+					$ad = (int) $request['ad'];
+					return $ad > 0 ? current_user_can( 'edit_post', $ad ) && Ads::POST_TYPE === get_post_type( $ad ) : current_user_can( 'edit_adn_ads' );
+				},
+				'args'                => array(
+					'ad'   => array(
+						'type'    => 'integer',
+						'default' => 0,
+						'minimum' => 0,
+					),
+					'html' => array(
+						'type'      => 'string',
+						'required'  => true,
+						'maxLength' => 200000,
+					),
+				),
+			)
+		);
+
 		// This site's ads, for sites it shares them with (a key from Ads → Share & import).
 		FeedRoute::register(
 			Sharing\Sync::channel(),
@@ -136,6 +163,12 @@ final class Rest {
 				),
 			)
 		);
+	}
+
+	/** POST /preview: an HTML version cleaned as saving would, with its shortcodes filled in. */
+	public static function preview( WP_REST_Request $request ): WP_REST_Response {
+		$allow_active = Settings::scriptsAllowed() && current_user_can( 'unfiltered_html' );
+		return new WP_REST_Response( Renderer::preview( (string) $request['html'], $allow_active ) );
 	}
 
 	public static function serve( WP_REST_Request $request ): WP_REST_Response {

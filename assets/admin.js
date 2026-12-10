@@ -96,9 +96,71 @@
 		$warn.text( cfg.i18n.mismatch.replace( '%1$s', w ).replace( '%2$s', h ).replace( '%3$s', size.width ).replace( '%4$s', size.height ) ).show();
 	}
 
+	// ----- HTML versions: a preview under the editor ------------------------------------------------
+
+	var PREVIEW_HEAD = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}html{pointer-events:none}</style></head><body>';
+
+	// Shrinks the frame to fit the card while keeping the ad at its real size inside.
+	function fitPreview( $card ) {
+		var $wrap = $card.find( '.adn-html-preview' );
+		var size = ( cfg.sizes || {} )[ $card.find( '.adn-size-key' ).val() ];
+		if ( ! size || $wrap.prop( 'hidden' ) ) {
+			return;
+		}
+		var room = $wrap.width();
+		if ( ! room ) {
+			return; // Not on screen yet: fitted when its card is shown.
+		}
+		var scale = Math.min( 1, room / size.width );
+		$wrap.find( '.adn-html-preview__box' ).css( { width: Math.floor( size.width * scale ), height: Math.ceil( size.height * scale ) } );
+		$wrap.find( '.adn-html-preview__frame' ).css( { width: size.width, height: size.height, transform: 1 === scale ? '' : 'scale(' + scale + ')' } );
+		$wrap.find( '.adn-html-preview__dims' ).text(
+			1 === scale ? size.width + '×' + size.height : cfg.i18n.previewDims.replace( '%1$s', size.width ).replace( '%2$s', size.height ).replace( '%3$s', Math.round( scale * 100 ) ).replace( '%%', '%' )
+		);
+	}
+
+	function preview( $card ) {
+		var $wrap = $card.find( '.adn-html-preview' );
+		var type = $card.find( '.adn-size-type:checked' ).val() || 'image';
+		var size = ( cfg.sizes || {} )[ $card.find( '.adn-size-key' ).val() ];
+		var html = $.trim( $card.find( 'textarea.adn-html' ).val() || '' );
+		if ( ! $wrap.length || 'html' !== type || ! size || ! html || ! window.wp || ! wp.apiFetch ) {
+			$wrap.prop( 'hidden', true );
+			return;
+		}
+		// Only the latest request for a card is shown.
+		var ticket = ( $card.data( 'adnPreview' ) || 0 ) + 1;
+		$card.data( 'adnPreview', ticket );
+		wp.apiFetch( {
+			path: '/adn/v1/preview',
+			method: 'POST',
+			data: { ad: parseInt( $( '#post_ID' ).val(), 10 ) || 0, html: html },
+		} ).then( function ( out ) {
+			if ( $card.data( 'adnPreview' ) !== ticket ) {
+				return;
+			}
+			$wrap.find( '.adn-html-preview__frame' ).attr( 'srcdoc', PREVIEW_HEAD + ( out.html || '' ) + '</body></html>' );
+			$wrap.find( '.adn-html-preview__note' ).prop( 'hidden', ! out.active );
+			$wrap.prop( 'hidden', false );
+			fitPreview( $card );
+		} ).catch( function () {
+			if ( $card.data( 'adnPreview' ) === ticket ) {
+				$wrap.prop( 'hidden', true );
+			}
+		} );
+	}
+
+	function previewSoon( $card ) {
+		clearTimeout( $card.data( 'adnPreviewTimer' ) );
+		$card.data( 'adnPreviewTimer', setTimeout( function () {
+			preview( $card );
+		}, 400 ) );
+	}
+
 	function setUp( $card ) {
 		toggleType( $card );
 		checkImageSize( $card );
+		preview( $card );
 	}
 
 	$( function () {
@@ -129,6 +191,7 @@
 			if ( editor ) {
 				editor.codemirror.refresh();
 			}
+			fitPreview( $card );
 		}
 
 		// Group the cards by size, in the order each size first appears.
@@ -188,6 +251,16 @@
 			show( current && $.contains( $list[ 0 ], current ) ? $( current ) : null );
 		}
 
+		var resizeTimer = null;
+		$( window ).on( 'resize', function () {
+			clearTimeout( resizeTimer );
+			resizeTimer = setTimeout( function () {
+				cards().each( function () {
+					fitPreview( $( this ) );
+				} );
+			}, 150 );
+		} );
+
 		$nav.on( 'click', '.adn-sizes-nav__item', function () {
 			show( $( $( this ).data( 'card' ) ) );
 		} );
@@ -228,6 +301,7 @@
 
 		var htmlTimer = null;
 		$list.on( 'input', 'textarea.adn-html', function () {
+			previewSoon( $( this ).closest( '.adn-size-card' ) );
 			clearTimeout( htmlTimer );
 			htmlTimer = setTimeout( buildNav, 300 );
 		} );
@@ -341,11 +415,13 @@
 
 		$list.on( 'change', '.adn-size-type', function () {
 			toggleType( $( this ).closest( '.adn-size-card' ) );
+			preview( $( this ).closest( '.adn-size-card' ) );
 			buildNav();
 		} );
 
 		$list.on( 'change', '.adn-size-key', function () {
 			checkImageSize( $( this ).closest( '.adn-size-card' ) );
+			preview( $( this ).closest( '.adn-size-card' ) );
 			buildNav();
 		} );
 
