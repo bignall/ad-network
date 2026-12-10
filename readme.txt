@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.26.2
+Stable tag: 0.27.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,6 +31,9 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.27.0 =
+* See HTML ads as you write them: Edit Ad shows a live preview under each HTML version, at its real size, cleaned as saving would clean it and with shortcodes filled in.
 
 = 0.26.2 =
 * HTML ads keep their layout when they're cleaned: inline `display` styles (for example `display:flex`) are no longer removed from members' HTML ads and from HTML ads imported from your other sites.
