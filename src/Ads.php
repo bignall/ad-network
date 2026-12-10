@@ -419,7 +419,26 @@ final class Ads {
 		if ( $allow_active ) {
 			return $html;
 		}
-		return wp_kses_post( $html );
+		// wp_kses_post() drops `display` from inline styles, which HTML ads need for their layout
+		// (a block link, flex rows). Keep it while cleaning ads only.
+		add_filter( 'safe_style_css', array( self::class, 'allowDisplay' ) );
+		try {
+			return wp_kses_post( $html );
+		} finally {
+			remove_filter( 'safe_style_css', array( self::class, 'allowDisplay' ) );
+		}
+	}
+
+	/**
+	 * @internal The safe_style_css filter while cleaning HTML ads.
+	 *
+	 * @param array<string> $properties CSS properties inline styles may use.
+	 * @return array<string>
+	 */
+	public static function allowDisplay( $properties ): array {
+		$properties   = is_array( $properties ) ? $properties : array();
+		$properties[] = 'display';
+		return array_values( array_unique( $properties ) );
 	}
 
 	/** Whether an ad has at least one size with everything it needs to be shown. */
