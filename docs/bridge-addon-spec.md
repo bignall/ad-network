@@ -1,6 +1,6 @@
 # Ad Network Bridge: add-on spec (draft)
 
-Status: draft, 2026-12-07. Waiting on the PickShelf name being confirmed on wordpress.org before
+Status: draft, 2026-12-07; updated 2026-12-10 (Pulse Question templates first). The Pulse Question part is built in ~/ad-network-bridge (0.1.0, not released yet). Waiting on the PickShelf name being confirmed on wordpress.org before
 any code goes in under that name.
 
 ## Purpose
@@ -135,11 +135,8 @@ An item's ad links back to the item, so the ad can't outlive it:
 
 **Pulse Question questions**
 
-- Link to the question's page.
-- **No automatic ads in phase 1.** Questions have no featured image, and usually won't have one
-  even if that is added later, so the Bridge doesn't make question ads until phase 2 (HTML
-  templates). Until then, question ads are only made by hand in Ad Network. The Pulse Question
-  integration itself starts in phase 2.
+- Link to the question's page (the rolling ad links to whichever question is today's).
+- Question ads are HTML ads built from templates (see below), not image ads.
 - *Later:* answering the question right inside the ad (see Future).
 
 ## Settings
@@ -168,18 +165,55 @@ travel through the existing site-to-site sharing and the members exchange. Note 
 link must be a full URL, which it already is, because the item page and the store link both
 point back to the source site.
 
-## Phase 2: HTML ads from item text
+## HTML ads from templates (Pulse Question first)
 
-This builds an HTML version of the ad from the item's own content, for sizes that have no image
-or as an extra version alongside the images.
+Decided 2026-12-10: the Pulse Question integration and HTML templates come **first**, before
+PickShelf (which still waits on its name). Questions now have a featured image and short text
+(Pulse Question 0.11.0+), so templates can use them.
 
-- A template with placeholders, for example `{title}`, `{excerpt}`, `{image}`, `{link}`,
-  `{store}`, `{site}`, `{category}`, written as shortcodes or `{tokens}` (to be decided).
-- A default template for each ad format (banner, rectangle, vertical), which the user can change
-  in settings.
-- Pulse Question: `{question}`, `{answer_count}`, and a "Answer this question" button that goes
-  to the question page.
-- PickShelf items have no price, so there is no price placeholder.
+**Templates**
+
+- A template is HTML with `{tokens}`. There is one default template per ad format (banner,
+  rectangle, vertical); each one adapts to the sizes in its format, and the user can edit them on
+  the Bridge's settings page (Pulse Question tab), with a live preview at each size.
+- Tokens are filled in when the ad is **built**, not when it is served, so the stored HTML is
+  complete and travels unchanged through sharing and the exchange. Ad Network's own `{{url}}`
+  (the tracked click link) is left in place for it to fill when serving.
+- Values are escaped as they go in. Templates use inline styles and a scoped `<style>` only where
+  Ad Network allows it, so they survive `wp_kses_post` for members.
+- Pulse Question tokens: `{question}`, `{short}` (short text), `{image}` (URL, empty if none),
+  `{answers}` (count, as "3 answers"), `{category}`, `{site}`, `{date}`, `{link}`. A block such as
+  `{if image}…{/if}` lets one template work with or without an image.
+
+**Which ads are made (both, decided 2026-12-10)**
+
+- **One ad per question,** made automatically when the question goes live (at the daily
+  publish time), linking to the question page. A bulk **Make ads** action on the question list
+  covers past questions.
+- **A rolling "Today's question" ad:** one ad whose versions are rebuilt each day for the new
+  question. It keeps its id, so its views and clicks carry on from day to day.
+- A site-wide setting turns each of these on or off.
+
+**Source line**
+
+- Every template ends with a small line in a light font saying where the ad comes from, since a
+  shared ad can show on other sites.
+- Its wording is a setting on the Bridge's settings page, with a `{site}` token for the source
+  site's name or domain (for Pulse Question, "PulseQuestion.com"). Default:
+  "From {site} · answer it there". Each integration can have its own wording.
+- Where there isn't room for the whole line (ads under 300px wide and the smaller banners) only
+  `{site}` is shown. The 320×50 banner has no room at all, so it carries it as the link's title
+  (shown on hover).
+- The line is written into the HTML when the ad is built, so it travels with the ad unchanged.
+
+**Keeping ads up to date (decided 2026-12-10)**
+
+- When a question is edited, or a template is changed, the ads made from it are **rebuilt in
+  place**: each version keeps its `id`, so its view and click counts carry on.
+- Versions added by hand in Ad Network are never touched.
+
+PickShelf HTML ads use the same templates later: `{title}`, `{excerpt}`, `{image}`, `{store}`.
+PickShelf items have no price, so there is no price token.
 
 ## Future
 
@@ -197,7 +231,13 @@ or as an extra version alongside the images.
 
 ## Decided
 
+- 2026-12-10: Templates and the Pulse Question integration live in the Bridge and come before
+  PickShelf. Both kinds of question ad (one per question, plus a rolling today's-question ad).
+  Ads are rebuilt in place when a question or template changes. Every ad carries a small source
+  line whose wording is a setting.
+
 - 2026-12-07: Question ads wait for phase 2. Until then they are made by hand only.
+  (Superseded 2026-12-10: question ads and templates come first.)
 - 2026-12-07: Ad categories are "Picks" plus the item's categories, and the user can change
   them on the tab.
 - 2026-12-07: Deleting an item deletes its ad. Moving the item to the trash moves the ad there
