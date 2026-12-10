@@ -77,6 +77,8 @@ final class AdEditor {
 					'on'          => __( 'on', 'ad-network' ),
 					/* translators: %d: star rating, 1 to 5. */
 					'stars'       => __( '%d★', 'ad-network' ),
+					/* translators: 1: width, 2: height, 3: percent the preview is shrunk to. */
+					'previewDims' => __( '%1$s×%2$s, shown at %3$s%%', 'ad-network' ),
 				),
 			)
 		);
@@ -633,6 +635,11 @@ final class AdEditor {
 					);
 					?>
 				</p>
+				<div class="adn-html-preview" hidden>
+					<p class="adn-html-preview__label"><?php esc_html_e( 'Preview', 'ad-network' ); ?> <span class="adn-html-preview__dims"></span></p>
+					<div class="adn-html-preview__box"><iframe class="adn-html-preview__frame" sandbox="" tabindex="-1" title="<?php esc_attr_e( 'Preview of this version', 'ad-network' ); ?>"></iframe></div>
+					<p class="description adn-html-preview__note" hidden><?php esc_html_e( 'Scripts, iframes and other third-party code don\'t run in the preview.', 'ad-network' ); ?></p>
+				</div>
 				<?php if ( $can_code ) : ?>
 					<p class="description"><?php esc_html_e( 'Third-party ad code (scripts, iframes) is allowed. Sizes containing it are served exactly as pasted.', 'ad-network' ); ?></p>
 				<?php elseif ( Settings::scriptsAllowed() ) : ?>

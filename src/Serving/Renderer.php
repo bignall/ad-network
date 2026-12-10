@@ -94,6 +94,26 @@ final class Renderer {
 		return $html;
 	}
 
+	/**
+	 * An HTML version as the ad editor's preview shows it: cleaned as saving would clean it, with
+	 * shortcodes filled in unless it carries third-party code (which is served as pasted), and links
+	 * pointing nowhere.
+	 *
+	 * @return array{html: string, active: bool} active: it has scripts or similar, which the preview doesn't run.
+	 */
+	public static function preview( string $html, bool $allow_active ): array {
+		$html   = Ads::sanitizeHtml( $html, $allow_active );
+		$active = Ads::containsActiveCode( $html );
+		$html   = str_replace( array( '{{url}}', '{{ url }}' ), '#', $html );
+		if ( ! $active ) {
+			$html = do_shortcode( $html );
+		}
+		return array(
+			'html'   => $html,
+			'active' => $active,
+		);
+	}
+
 	public static function rel(): string {
 		return 'sponsored nofollow noopener';
 	}
