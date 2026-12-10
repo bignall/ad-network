@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace AdNetwork\Tests\Unit;
 
 use AdNetwork\Ads;
+use Brain\Monkey\Functions;
 
 final class CreativesTest extends TestCase {
 
@@ -50,5 +51,19 @@ final class CreativesTest extends TestCase {
 			$rows[] = array( 'size' => 'size-' . $i, 'type' => 'html', 'html' => 'x' );
 		}
 		$this->assertCount( Ads::MAX_SIZES, Ads::cleanCreatives( $rows ) );
+	}
+
+	public function test_html_ads_keep_display_while_cleaned(): void {
+		$during = null;
+		Functions\when( 'wp_kses_post' )->alias(
+			static function ( string $html ) use ( &$during ): string {
+				$during = has_filter( 'safe_style_css', array( Ads::class, 'allowDisplay' ) );
+				return $html;
+			}
+		);
+		$this->assertSame( '<a style="display:block">x</a>', Ads::sanitizeHtml( '<a style="display:block">x</a>', false ) );
+		$this->assertNotFalse( $during, 'display is allowed while cleaning' );
+		$this->assertFalse( has_filter( 'safe_style_css', array( Ads::class, 'allowDisplay' ) ), 'and only then' );
+		$this->assertSame( array( 'color', 'display' ), Ads::allowDisplay( array( 'color' ) ) );
 	}
 }
