@@ -59,6 +59,26 @@ final class LinkCloakerTest extends TestCase {
 		$this->assertWorks( 'alc_link', 'alc_link' );
 	}
 
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_choices_list_every_link_and_keep_the_ads_own(): void {
+		self::fake( 'BignallOL', 'bignall_ol_link' );
+		define( 'BIGNALL_OL_FILE', __FILE__ );
+		Functions\when( 'post_type_exists' )->justReturn( true );
+		Functions\when( 'get_the_title' )->alias( static fn ( int $id ): string => 'A &amp; ' . $id );
+		Functions\when( 'get_post_type' )->alias( static fn ( int $id ) => array( 900 => 'bignall_ol_link', 901 => 'page' )[ $id ] ?? false );
+		Functions\expect( 'get_posts' )->with( \Mockery::on( static fn ( array $args ): bool => -1 === $args['numberposts'] && 'publish' === $args['post_status'] ) )->andReturn( array( (object) array( 'ID' => 5 ), (object) array( 'ID' => 7 ) ) );
+
+		$all = array( 5 => 'A & 5', 7 => 'A & 7' );
+		$this->assertSame( $all, LinkCloaker::choices() );
+		$this->assertSame( $all, LinkCloaker::choices( 7 ) );
+		$this->assertSame( array( 900 => 'A & 900 (not published)' ) + $all, LinkCloaker::choices( 900 ), 'Its own link stays when unpublished.' );
+		$this->assertSame( $all, LinkCloaker::choices( 901 ), 'Not a link.' );
+		$this->assertSame( $all, LinkCloaker::choices( 902 ), 'Deleted.' );
+	}
+
 	private function assertWorks( string $post_type, string $shortcode ): void {
 		Functions\when( 'post_type_exists' )->alias( static fn ( string $type ): bool => $type === $post_type );
 		Functions\when( 'get_post_status' )->alias( static fn ( int $id ): string => 6 === $id ? 'draft' : 'publish' );

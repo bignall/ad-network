@@ -4,7 +4,7 @@ Tags: ads, ad rotation, banners, affiliate, advertising
 Requires at least: 6.4
 Tested up to: 6.9
 Requires PHP: 8.1
-Stable tag: 0.27.1
+Stable tag: 0.27.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,6 +31,10 @@ Run your own ads: group them into categories, rate them 1–5 stars, and show th
 * Content sources: other plugins can hand Ad Network a list (recent answers, recent posts...) to show a random pick from on each page view, weighted toward recent items.
 
 == Changelog ==
+
+= 0.27.2 =
+* The ad editor lists all your cloaked links, not only the first 500.
+* Saving an ad no longer drops its cloaked link when that link isn't published any more. It's listed as "not published" so you can choose another.
 
 = 0.27.1 =
 * Works with Bignall Offer Links, the new name of Offer Link Cloaker (older versions keep working). Where cloaked links are switched on, ads keep the link they had and the ad editor lists your links again.

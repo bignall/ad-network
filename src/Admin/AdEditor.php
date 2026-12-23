@@ -203,7 +203,7 @@ final class AdEditor {
 	 */
 	private static function renderLink( int $id, int $link_id, int $rating, bool $reviewer ): void {
 		$cloaker = $reviewer && LinkCloaker::enabled();
-		$links   = $cloaker ? LinkCloaker::choices() : array();
+		$links   = $cloaker ? LinkCloaker::choices( $link_id ) : array();
 		?>
 		<table class="form-table adn-ad-form" role="presentation">
 			<tr>

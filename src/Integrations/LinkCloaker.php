@@ -88,9 +88,21 @@ final class LinkCloaker {
 	/**
 	 * Published links, for choosing one in the ad editor.
 	 *
+	 * @param int $current The ad's link: always listed while it exists, even if it's no longer
+	 *                     published, so that saving the ad doesn't drop it.
 	 * @return array<int, string> Link ID => title.
 	 */
-	public static function choices(): array {
+	public static function choices( int $current = 0 ): array {
+		$out = self::published();
+		if ( $current && ! isset( $out[ $current ] ) && self::available() && get_post_type( $current ) === self::postType() ) {
+			/* translators: %s: link name */
+			$out = array( $current => sprintf( __( '%s (not published)', 'ad-network' ), self::title( $current ) ) ) + $out;
+		}
+		return $out;
+	}
+
+	/** @return array<int, string> Link ID => title, by title. */
+	private static function published(): array {
 		if ( self::hasApi() ) {
 			return alc_get_links();
 		}
@@ -99,19 +111,26 @@ final class LinkCloaker {
 		}
 		$posts = get_posts(
 			array(
-				'post_type'        => self::postType(),
-				'post_status'      => 'publish',
-				'numberposts'      => 500,
-				'orderby'          => 'title',
-				'order'            => 'ASC',
-				'suppress_filters' => true,
+				'post_type'              => self::postType(),
+				'post_status'            => 'publish',
+				'numberposts'            => -1,
+				'orderby'                => 'title',
+				'order'                  => 'ASC',
+				'suppress_filters'       => true,
+				// Only titles are needed, and there can be many links.
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
 			)
 		);
 		$out = array();
 		foreach ( $posts as $post ) {
-			$out[ $post->ID ] = html_entity_decode( get_the_title( $post ), ENT_QUOTES, 'UTF-8' );
+			$out[ $post->ID ] = self::title( $post->ID );
 		}
 		return $out;
+	}
+
+	private static function title( int $link_id ): string {
+		return html_entity_decode( get_the_title( $link_id ), ENT_QUOTES, 'UTF-8' );
 	}
 
 	/**
