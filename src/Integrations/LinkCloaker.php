@@ -1,10 +1,11 @@
 <?php
 /**
- * Bridge to the Affiliate Link Cloaker plugin, which stores the links ads point to.
+ * Bridge to the Bignall Offer Links plugin (called Offer Link Cloaker before 0.7.0, and Affiliate
+ * Link Cloaker before that), which stores the links ads point to.
  *
  * Ads link to the cloaked URL with a sub-ID of "adn-{ad ID}", so the cloaker's click log also
- * records which ad each click came from. Uses the cloaker's public API (0.4.0+), with a fallback
- * to its internal class for 0.3.x. Everything degrades to "not available" without the cloaker.
+ * records which ad each click came from. Uses the cloaker's public functions if it has them, else
+ * its Links class. Everything degrades to "not available" without the cloaker.
  *
  * @package AdNetwork
  */
@@ -17,9 +18,33 @@ use AdNetwork\Features;
 
 final class LinkCloaker {
 
-	private const LEGACY_CLASS = '\\AffLinkCloaker\\Links';
+	/** Its Links class and shortcode, by the constant it sets while it's running: newest name first. */
+	private const NAMES = array(
+		'BIGNALL_OL_FILE' => array( '\\BignallOL\\Links', 'bignall_ol_link' ),
+		'ALC_FILE'        => array( '\\AffLinkCloaker\\Links', 'alc_link' ),
+	);
 
-	/** Whether the cloaker's public API (0.4.0+) is loaded. */
+	/** The active cloaker's Links class, or ''. */
+	private static function linksClass(): string {
+		foreach ( self::NAMES as $constant => $names ) {
+			if ( defined( $constant ) && class_exists( $names[0] ) ) {
+				return $names[0];
+			}
+		}
+		return '';
+	}
+
+	/** The shortcode for one of its links: the active cloaker's, or the current name without one. */
+	public static function shortcode(): string {
+		foreach ( self::NAMES as $names ) {
+			if ( self::linksClass() === $names[0] ) {
+				return $names[1];
+			}
+		}
+		return self::NAMES['BIGNALL_OL_FILE'][1];
+	}
+
+	/** Whether the cloaker's public functions are loaded. */
 	public static function hasApi(): bool {
 		return function_exists( 'alc_api_version' );
 	}
@@ -30,14 +55,15 @@ final class LinkCloaker {
 	}
 
 	public static function available(): bool {
-		return ( self::hasApi() || class_exists( self::LEGACY_CLASS ) ) && post_type_exists( self::postType() );
+		return ( self::hasApi() || '' !== self::linksClass() ) && post_type_exists( self::postType() );
 	}
 
 	public static function postType(): string {
 		if ( self::hasApi() ) {
 			return alc_link_post_type();
 		}
-		return class_exists( self::LEGACY_CLASS ) ? (string) constant( self::LEGACY_CLASS . '::POST_TYPE' ) : 'alc_link';
+		$class = self::linksClass();
+		return '' !== $class ? (string) constant( $class . '::POST_TYPE' ) : 'bignall_ol_link';
 	}
 
 	/** Cloaked URL for a link, or '' if the link is gone or unpublished. */
@@ -48,7 +74,7 @@ final class LinkCloaker {
 		if ( ! self::available() || 'publish' !== get_post_status( $link_id ) ) {
 			return '';
 		}
-		return (string) call_user_func( array( self::LEGACY_CLASS, 'cloakedUrl' ), $link_id, $subid );
+		return (string) call_user_func( array( self::linksClass(), 'cloakedUrl' ), $link_id, $subid );
 	}
 
 	/** Whether the affiliate network says the link no longer pays. */
@@ -56,7 +82,7 @@ final class LinkCloaker {
 		if ( self::hasApi() ) {
 			return alc_link_is_dead( $link_id );
 		}
-		return self::available() && (bool) call_user_func( array( self::LEGACY_CLASS, 'isDead' ), $link_id );
+		return self::available() && (bool) call_user_func( array( self::linksClass(), 'isDead' ), $link_id );
 	}
 
 	/**

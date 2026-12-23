@@ -42,7 +42,8 @@ final class Connections {
 	public const MODE_SOME = 'some';
 
 	public static function init(): void {
-		Sync::connections()->init();
+		// On init, so its translated messages aren't loaded too early.
+		add_action( 'init', static fn () => Sync::connections()->init(), 0 );
 		if ( is_admin() ) {
 			add_filter( 'display_post_states', array( self::class, 'states' ), 20, 2 );
 			add_action( 'admin_notices', array( self::class, 'editorNotice' ) );

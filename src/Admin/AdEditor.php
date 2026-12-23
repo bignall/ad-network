@@ -223,7 +223,7 @@ final class AdEditor {
 						<?php endif; ?>
 						<p><label for="adn-url"><?php esc_html_e( 'Or a direct URL', 'ad-network' ); ?></label></p>
 					<?php elseif ( $reviewer && Features::on( Features::LINK_CLOAKER ) ) : ?>
-						<p class="description"><?php esc_html_e( 'Install Affiliate Link Cloaker to pick from your cloaked, tracked links.', 'ad-network' ); ?></p>
+						<p class="description"><?php esc_html_e( 'Install Bignall Offer Links to pick from your cloaked, tracked links.', 'ad-network' ); ?></p>
 					<?php endif; ?>
 					<input type="url" class="regular-text" id="adn-url" name="adn[url]" value="<?php echo esc_attr( Ads::meta( $id, 'url' ) ); ?>" placeholder="https://">
 					<p class="description"><?php esc_html_e( 'Used by all the ad\'s sizes: image sizes need it, and HTML sizes put it wherever they have {{url}}.', 'ad-network' ); ?></p>
@@ -631,7 +631,7 @@ final class AdEditor {
 						/* translators: 1: {{url}} placeholder, 2: example shortcode */
 						esc_html__( 'Use %1$s wherever you want the ad\'s link below, or link to any affiliate link with %2$s.', 'ad-network' ),
 						'<code>{{url}}</code>',
-						'<code>[alc_link slug="…"]…[/alc_link]</code>'
+						'<code>' . esc_html( sprintf( '[%1$s slug="…"]…[/%1$s]', LinkCloaker::shortcode() ) ) . '</code>'
 					);
 					?>
 				</p>

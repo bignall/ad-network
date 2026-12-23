@@ -87,7 +87,7 @@ final class Renderer {
 		$html = str_replace( array( '{{url}}', '{{ url }}' ), esc_url( Ads::clickUrl( $ad_id ) ), $html );
 
 		// Third-party ad code is served exactly as pasted; our own HTML may use shortcodes such as
-		// [alc_link slug="…"]Buy now[/alc_link].
+		// [bignall_ol_link slug="…"]Buy now[/bignall_ol_link].
 		if ( ! $creative['third_party'] ) {
 			$html = do_shortcode( $html );
 		}

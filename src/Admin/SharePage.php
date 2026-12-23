@@ -45,9 +45,9 @@ final class SharePage {
 	private static ?Screen $screen = null;
 
 	public static function init( Plugin $plugin ): void {
-		// Built on init, not while plugins load, so its labels can be translated.
+		// Built on init, not while plugins load, so their labels can be translated.
 		add_action( 'init', static fn () => $plugin->settingsPage( self::page() ) );
-		self::screen()->init();
+		add_action( 'init', static fn () => self::screen()->init() );
 		add_action( 'admin_post_adn_share_download', array( self::class, 'download' ) );
 		add_action( 'admin_post_adn_share_import', array( self::class, 'import' ) );
 	}

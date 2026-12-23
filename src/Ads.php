@@ -55,7 +55,7 @@ final class Ads {
 		'image_id'    => '_adn_image_id',    // Attachment ID for image ads.
 		'alt'         => '_adn_alt',         // Alt text for image ads.
 		'html'        => '_adn_html',        // Markup for HTML ads.
-		'link_id'     => '_adn_link_id',     // Affiliate Link Cloaker link ID.
+		'link_id'     => '_adn_link_id',     // Bignall Offer Links link ID.
 		'url'         => '_adn_url',         // Direct destination, when no cloaked link is chosen.
 		'rating'      => '_adn_rating',      // Stars, 1–5: the relative chance of being picked.
 		'third_party' => '_adn_third_party', // 1 when the HTML carries scripts/iframes (e.g. AdSense).

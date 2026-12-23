@@ -432,7 +432,7 @@ two local test sites can share.
 ## Optional features (off in 0.4.0)
 
 The first release is deliberately simple. Tracking and stats, the To-do Hub integration and
-Affiliate Link Cloaker links are built, but switched off. A developer can turn them on in
+links from Bignall Offer Links are built, but switched off. A developer can turn them on in
 `wp-config.php`:
 
 ```php
@@ -461,12 +461,13 @@ tasks for published ads that won't show, and **Add ads for N empty ad slots** wh
 has no ad of its size. They're marked done when fixed. Checked on save, when settings change, and
 daily.
 
-### Affiliate Link Cloaker (`link_cloaker`)
+### Bignall Offer Links (`link_cloaker`)
 
-With [Offer Link Cloaker](https://github.com/bignall/offer-link-cloaker) active, ads can pick one
+With [Bignall Offer Links](https://github.com/bignall/bignall-offer-links) (called Offer Link Cloaker
+before 0.7.0) active, ads can pick one
 of its links. Clicks go through the cloaked URL with the sub-ID `adn-{ad ID}`, so the cloaker's
 click log shows which ad sent each click. HTML ads can use `{{url}}` for that link, or
-`[alc_link]` shortcodes.
+`[bignall_ol_link]` shortcodes.
 
 ## Development
 

@@ -193,7 +193,7 @@ final class StatsPage {
 				self::tile( __( 'Clicks', 'ad-network' ), number_format_i18n( $totals['clicks'] ), __( 'Seen on the page', 'ad-network' ) );
 				self::tile( __( 'CTR', 'ad-network' ), Report::ctr( $totals ), __( 'Clicks per view', 'ad-network' ) );
 				if ( $has_links ) {
-					self::tile( __( 'Link clicks', 'ad-network' ), number_format_i18n( $total_link ), __( 'Recorded by Link Cloaker', 'ad-network' ) );
+					self::tile( __( 'Link clicks', 'ad-network' ), number_format_i18n( $total_link ), __( 'Recorded by Bignall Offer Links', 'ad-network' ) );
 				}
 				?>
 			</div>
@@ -312,7 +312,7 @@ final class StatsPage {
 			<p class="description">
 				<?php esc_html_e( 'Served: the ad was put in a slot. Viewed: at least half of it was on screen for a second. Clicks: clicks on the ad\'s links, seen by the page.', 'ad-network' ); ?>
 				<?php if ( $has_links ) : ?>
-					<?php esc_html_e( 'Link clicks: redirects through the ad\'s cloaked link, from Link Cloaker\'s own log. It also counts clicks the page can\'t see, so it can be higher.', 'ad-network' ); ?>
+					<?php esc_html_e( 'Link clicks: redirects through the ad\'s cloaked link, from Bignall Offer Links\' own log. It also counts clicks the page can\'t see, so it can be higher.', 'ad-network' ); ?>
 				<?php endif; ?>
 				<?php esc_html_e( 'Totals are updated hourly, and when you open this page.', 'ad-network' ); ?>
 			</p>

@@ -3,7 +3,7 @@
  * Optional parts of the plugin that are built but switched off for now.
  *
  * The first release is deliberately simple: categories, star ratings and random rotation. The
- * tracking/stats, To-do Hub and Affiliate Link Cloaker code stays in the plugin for later and can
+ * tracking/stats, To-do Hub and Bignall Offer Links code stays in the plugin for later and can
  * be turned on by a developer with a constant in wp-config.php:
  *
  *   define( 'ADN_FEATURES', 'tracking,stats,todo,link_cloaker' );
@@ -29,7 +29,7 @@ final class Features {
 	/** Tasks in To-do Hub when ads need attention. */
 	public const TODO = 'todo';
 
-	/** Pick an Affiliate Link Cloaker link for an ad. */
+	/** Pick a Bignall Offer Links link for an ad. */
 	public const LINK_CLOAKER = 'link_cloaker';
 
 	/** @var array<string, true>|null */
