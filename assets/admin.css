@@ -321,8 +321,13 @@
 
 /* Sizes: the list on the left, the chosen card on the right. Without JavaScript the list is
    hidden and every card shows. */
+#adn-tab-sizes {
+	container: adn-sizes / inline-size;
+}
+/* minmax(0, …): long code and wide ads must not push the card under the side boxes. */
 .adn-sizes {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 12px;
 }
 .adn-sizes-nav {
@@ -489,12 +494,22 @@
 	border: 1px solid #dcdcde;
 	margin-top: 10px;
 }
-@media (max-width: 960px) {
+/* By the room the panel has, not the window: the side boxes take 300px of it. */
+@container adn-sizes (max-width: 680px) {
 	.adn-sizes-layout--ready {
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.adn-sizes-layout--ready .adn-sizes-nav {
 		position: static;
+	}
+	/* Sizes side by side, so the card isn't pushed a screen down. */
+	.adn-sizes-nav__list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
+		gap: 0 12px;
+	}
+	.adn-sizes-nav__list ul {
+		display: block;
 	}
 }
 
